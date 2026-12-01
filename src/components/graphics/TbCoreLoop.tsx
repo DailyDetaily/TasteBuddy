@@ -1,5 +1,4 @@
 import TasteCircularLoop from './TasteCircularLoop';
-import { TASTE_TOKENS } from '../../constants/designTokens';
 import { useProductColorMode } from '../../lib/colorMode';
 import { MEASUREMENT_PALETTES_BY_MODE } from '../../constants/colorModes';
 
@@ -7,8 +6,6 @@ interface TbCoreLoopProps {
   activeLevel: number;
   className?: string;
 }
-
-const SWEET_LOOP = TASTE_TOKENS.sweet.measurement.loop;
 
 export default function TbCoreLoop({ activeLevel, className = '' }: TbCoreLoopProps) {
   const mode = useProductColorMode();

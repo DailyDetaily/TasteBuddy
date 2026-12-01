@@ -54,7 +54,7 @@ export default function TastePerceptionCards({ nativeOwnerID, nativeData, measur
   const owner = nativeOwnerID ?? (preferenceUserID === 'local-owner' ? 'guest' : preferenceUserID);
   const localJournal = useNativeJournal(owner, isActive && !nativeData);
   const nativeJournal = nativeData?.journal ?? localJournal;
-  const localAnalysis = useNativeAnalysis(nativeJournal.entries, owner, !nativeData && !!nativeJournal.archive && nativeJournal.canEdit);
+  const localAnalysis = useNativeAnalysis(nativeJournal.entries, owner, isActive && !nativeData && nativeJournal.canEdit);
   const analysis = nativeData?.analysis ?? localAnalysis;
   const waiting = nativeJournal.loading || analysis.updating || (!nativeJournal.archive && !nativeJournal.error);
   const error = analysis.error ?? (!nativeJournal.canEdit ? nativeJournal.error : null);

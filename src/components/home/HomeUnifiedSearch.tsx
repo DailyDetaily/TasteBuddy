@@ -23,7 +23,6 @@ import { ICON_TOKENS } from '../../constants/designTokens';
 import {
   searchKakaoRestaurantPlaces,
   type RestaurantContentCatalog,
-  type RestaurantContentDish,
 } from '../../lib/tasteBuddySupabase';
 import { resolveUsableImagePath } from '../../lib/chefMatching';
 import { getChefImageByName } from './HomeCards';
@@ -41,7 +40,7 @@ import {
 
 const isPersonalMemoryQuery = (query: string) => /내가|내 기록|내 입맛|먹었던|먹었|좋았|좋아했던|싫었던|기록한|기록했|남겼|회고|그때|예전과|요즘/.test(query);
 
-const HOME_RECENT_SEARCH_STORAGE_KEY = 'tastebuddy-home-recent-searches-v1';
+import { loadRecentSearches, saveRecentSearches } from '../../lib/homeSearchHistory';
 const HOME_KAKAO_SEARCH_CACHE_STORAGE_KEY = 'tastebuddy-home-kakao-search-cache-v1';
 const MAX_RECENT_SEARCHES = 5;
 const MAX_KAKAO_SEARCH_CACHE_ENTRIES = 30;
@@ -59,12 +58,6 @@ const SEARCH_SECTION_TITLE_CLASS_NAME =
   'text-[13px] font-semibold text-[var(--tb-color-text-primary)]';
 const SEARCH_SECTION_COUNT_CLASS_NAME =
   'text-[11px] font-medium text-[var(--tb-color-text-faint)]';
-const SEARCH_RESULT_CARD_CLASS_NAME =
-  'tb-section-card overflow-hidden border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-color-text-primary)] focus-visible:ring-offset-2';
-const SEARCH_RESULT_CARD_SELECTED_CLASS_NAME = 'border-[var(--tb-color-text-primary)]';
-const SEARCH_RESULT_CARD_UNSELECTED_CLASS_NAME =
-  'border-[var(--tb-color-border-default)] hover:-translate-y-[1px] hover:border-[var(--tb-color-border-strong)]';
-const SEARCH_RESULT_CARD_BODY_CLASS_NAME = 'tb-section-card__body w-full';
 const SEARCH_RESULT_DESCRIPTION_CLASS_NAME =
   'mt-1 text-[12px] leading-relaxed text-[var(--tb-color-text-subtle)]';
 const SEARCH_RESULT_TITLE_CLASS_NAME =
@@ -140,6 +133,8 @@ type SearchGroups = {
 
 interface HomeUnifiedSearchProps {
   nativeOwner?: string;
+  historyOwner?: string;
+  onRetryCatalog?: () => void;
   catalog: RestaurantContentCatalog;
   closeTrigger?: number;
   onAddFriend?: (friend: DiningFriendProfile) => Promise<{ ok: boolean; message: string }>;
@@ -154,6 +149,7 @@ interface HomeUnifiedSearchProps {
   }>;
   openTrigger?: number;
   reservations: ReservationRecord[];
+  reservationLookup?: { loading: boolean; error?: string; retry: () => void };
   showTrigger?: boolean;
 }
 
@@ -264,38 +260,6 @@ function getRestaurantSearchAliases(restaurantName: string) {
 
 function formatChefName(name: string) {
   return name.endsWith('셰프') ? name : `${name} 셰프`;
-}
-
-function loadRecentSearches() {
-  if (typeof window === 'undefined') {
-    return [];
-  }
-
-  try {
-    const rawValue = window.localStorage.getItem(HOME_RECENT_SEARCH_STORAGE_KEY);
-    if (!rawValue) {
-      return [];
-    }
-
-    const parsedValue = JSON.parse(rawValue);
-    if (!Array.isArray(parsedValue)) {
-      return [];
-    }
-
-    return parsedValue
-      .filter((value): value is string => typeof value === 'string')
-      .slice(0, MAX_RECENT_SEARCHES);
-  } catch {
-    return [];
-  }
-}
-
-function saveRecentSearches(searches: string[]) {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  window.localStorage.setItem(HOME_RECENT_SEARCH_STORAGE_KEY, JSON.stringify(searches));
 }
 
 function getKakaoSearchCacheKey(query: string) {
@@ -1090,6 +1054,8 @@ export function HomeSearchTrigger({ onOpen }: { onOpen: () => void }) {
 }
 
 export default function HomeUnifiedSearch({
+  historyOwner,
+  onRetryCatalog,
   nativeOwner,
   catalog,
   closeTrigger,
@@ -1101,6 +1067,7 @@ export default function HomeUnifiedSearch({
   onSearchFriends,
   openTrigger,
   reservations,
+  reservationLookup,
   showTrigger = true,
 }: HomeUnifiedSearchProps) {
   const nativeBookmarks = useNativeBookmarks(nativeOwner ?? 'guest', nativeOwner !== undefined);
@@ -1112,7 +1079,7 @@ export default function HomeUnifiedSearch({
   const closeTimerRef = useRef<number | null>(null);
   const [query, setQuery] = useState('');
   const [selectedResult, setSelectedResult] = useState<HomeSearchResult | null>(null);
-  const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches(historyOwner, nativeOwner));
   const [recordedResultIds, setRecordedResultIds] = useState<string[]>([]);
   const [bookmarkedRestaurantKeys, setBookmarkedRestaurantKeys] = useState<string[]>([]);
   const [kakaoResults, setKakaoResults] = useState<HomeSearchResult[]>([]);
@@ -1190,7 +1157,7 @@ export default function HomeUnifiedSearch({
         0,
         MAX_RECENT_SEARCHES,
       );
-      saveRecentSearches(nextSearches);
+      saveRecentSearches(nextSearches, historyOwner, nativeOwner);
       return nextSearches;
     });
   };
@@ -1461,17 +1428,6 @@ export default function HomeUnifiedSearch({
   }, [isOpen, isClosing]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    window.localStorage.setItem(
-      HOME_RECENT_SEARCH_STORAGE_KEY,
-      JSON.stringify(recentSearches),
-    );
-  }, [recentSearches]);
-
-  useEffect(() => {
     if (!isOpen) {
       return;
     }
@@ -1523,6 +1479,12 @@ export default function HomeUnifiedSearch({
           query={query}
         >
                 <div className="tb-section-stack">
+                  {!!catalog.unavailable?.length && <div role="alert">{catalog.unavailable.join("·")} 목록을 불러오지 못했어요. <button type="button" onClick={onRetryCatalog} className="min-h-11 underline">다시 시도</button></div>}
+                  {reservationLookup?.loading && <p role="status">예약 정보를 불러오고 있어요.</p>}
+                  {reservationLookup?.error && <div role="alert">
+                    {reservationLookup.error}{' '}
+                    <button type="button" className="min-h-11 underline" onClick={reservationLookup.retry}>다시 시도</button>
+                  </div>}
                   {isPersonalQuery && <p role="status" className="rounded-[20px] bg-[var(--tb-color-surface-base)] p-4 text-[13px] leading-6">개인 경험을 찾는 문장이에요. 홈 아카이브의 ‘내 기록 검색’에서 찾아 주세요. 외부로 전송하지 않았어요.</p>}
                   {selectedResult ? <SearchFocusCard result={selectedResult} /> : null}
 
@@ -1538,7 +1500,7 @@ export default function HomeUnifiedSearch({
                               type="button"
                               onClick={() => {
                                 setRecentSearches([]);
-                                saveRecentSearches([]);
+                                saveRecentSearches([], historyOwner, nativeOwner);
                               }}
                               className={`${SEARCH_SECTION_COUNT_CLASS_NAME} transition-colors hover:text-[var(--tb-color-text-body)]`}
                             >

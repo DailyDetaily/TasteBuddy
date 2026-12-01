@@ -75,9 +75,10 @@ test('파생 출처·결측을 명시하고 화학·감각·사용자 근거나 
   assert.equal(pilot.foods.find(f => f.id === 'korean-food:5606a53f7a02').unknowns.preparationState, null);
   assert.equal(pilot.foods.find(f => f.id === 'native-food:91391').claims.find(c => c.predicate === 'seasonings_text').status, 'source_empty');
   const mappingFindings = pilot.findings.filter(f => f.kind === 'existing_mapping_review');
-  assert.equal(mappingFindings.length, 7);
   assert.ok(mappingFindings.every(f => f.status === 'not_adopted' && f.bridgeId && f.interpretationPath.length >= 3));
-  assert.ok(mappingFindings.some(f => f.mappedValue === 'foodon:FOODON_02000056' && f.interpretationPath.at(-1) === 'beef chuck eye roast'));
+  for (const finding of mappingFindings) {
+    assert.ok(finding.sourceRefs[0].quote.includes(finding.mappedValue));
+  }
 });
 
 test('동일 입력 재실행은 생성 시각·임의 점수 없이 동일 결과를 낸다', () => {
@@ -98,6 +99,32 @@ function withFixture(mutate, check) {
     check(() => buildFoodEvidencePilot({ rootDir: fixtureRoot }));
   } finally { rmSync(fixtureRoot, { recursive: true, force: true }); }
 }
+
+test('검토 대상 매핑 7개는 입력에 있을 때만 각각 보고한다', () => {
+  const mappingCases = [
+    ['tba-food:native:91511', 'ingredientSignalIds', 'ingredient:crustacean'],
+    ['tba-food:native:91511', 'processSignalIds', 'process:broth'],
+    ['tba-food:korean-standard:5606a53f7a02', 'ingredientSignalIds', 'ingredient:tea'],
+    ['tba-food:korean-standard:50e0ec477973', 'ingredientSignalIds', 'ingredient:shellfish'],
+    ...['02000056', '02000041', '03311461'].map(id =>
+      ['tba-food:korean-standard:50e0ec477973', 'foodOnIds', `foodon:FOODON_${id}`]),
+  ];
+  for (const present of [true, false]) {
+    withFixture((path, doc) => {
+      if (!path.endsWith('tba-food-knowledge-bridge.json')) return;
+      for (const [id, field, value] of mappingCases) {
+        const row = doc.items.find(item => item.id === id);
+        row[field] = row[field].filter(item => item !== value);
+        if (present) row[field].push(value);
+      }
+    }, run => {
+      const findings = run().findings.filter(f => f.kind === 'existing_mapping_review');
+      const reported = findings.map(f => f.interpretationPath.slice(0, 3));
+      assert.deepEqual(reported.sort(), present ? [...mappingCases].sort() : []);
+      if (present) assert.equal(findings.find(f => f.mappedValue === 'foodon:FOODON_02000056').interpretationPath.at(-1), 'beef chuck eye roast');
+    });
+  }
+});
 
 test('선택 행 변경·누락·중복은 명확히 실패하며 다른 행 수정은 선택을 바꾸지 않는다', () => {
   withFixture((path, doc) => {

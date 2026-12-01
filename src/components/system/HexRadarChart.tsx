@@ -3,13 +3,11 @@ import { useProductColorMode } from '../../lib/colorMode';
 import { DATA_VIZ_TOKENS_BY_MODE } from '../../constants/colorModes';
 import type { ColorMode, TasteId } from '../../constants/designTokens';
 
-import { DATA_VIZ_TOKENS, TASTE_IDS } from '../../constants/designTokens';
+import { TASTE_IDS } from '../../constants/designTokens';
 import { TASTE_TOKENS } from '../../constants/uiColorTokens';
 import { getTasteColor, mixHexColors } from '../../constants/tasteColors';
 import type { TasteMeasurementEntry } from '../../constants/tasteMeasurementData';
 import { cn } from '../ui/utils';
-
-const RADAR_CHART = DATA_VIZ_TOKENS.radar;
 
 // ── geometry helpers ──
 

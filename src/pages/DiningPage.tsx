@@ -60,7 +60,6 @@ import {
   hydrateReservationPageData,
   submitDiningFeedbackToSupabase,
 } from '../lib/tasteBuddySupabase';
-import { isSupabaseConfigured } from '../lib/supabase';
 import { trackEvent, trackPageView } from '../lib/analytics';
 import { resolvePublicMediaPath } from '../lib/mediaAssets';
 import {
@@ -127,7 +126,7 @@ const DISH_FEEDBACK_SKELETON_CARD_SLOT_HEIGHT = 500;
 const DISH_FEEDBACK_SKELETON_VIEWPORT_OFFSET = 120;
 const DISH_FEEDBACK_SKELETON_MIN_COUNT = 2;
 const DISH_FEEDBACK_SKELETON_MAX_COUNT = 6;
-const DINING_RESERVATION_HYDRATION_SKELETON_MS = 120;
+
 
 type DishFeedbackEngagementNotificationEvent = {
   comment?: string;
@@ -175,16 +174,6 @@ const FALLBACK_FEEDBACK_SCENARIOS = RESERVATION_CATALOG.reduce<Record<number, Di
   {},
 );
 
-const RESTAURANT_LOCATION_LABELS: Record<string, string> = {
-  모수: '서울시 용산구',
-  정식당: '서울시 강남구',
-  '레스토랑 베누': '서울시 강남구',
-  '숍 리제 (Lysée)': '서울시 강남구',
-};
-
-function getRestaurantLocationLabel(restaurant: string) {
-  return RESTAURANT_LOCATION_LABELS[restaurant] ?? '서울시';
-}
 
 function createReservationFromExternalFeedbackSubmission(
   submission: DiningPageExternalFeedbackSubmission,
@@ -972,6 +961,7 @@ function DishFeedbackCommentFocusScreen({
 }
 
 interface DiningPageProps {
+  expectedOwner?: string;
   disableHydration?: boolean;
   externalFeedbackSubmissions?: readonly DiningPageExternalFeedbackSubmission[];
   initialReservations?: Reservation[];
@@ -1000,6 +990,7 @@ interface DiningPageProps {
 }
 
 export default function DiningPage({
+  expectedOwner,
   disableHydration = false,
   externalFeedbackSubmissions = [],
   initialReservations,
@@ -1020,13 +1011,13 @@ export default function DiningPage({
   onOpenMenu,
   hasUnreadNotifications,
 }: DiningPageProps) {
-  const fallbackReservations =
-    initialReservations ?? (isSupabaseConfigured && !disableHydration ? [] : RESERVATION_CATALOG);
   const [reservations, setReservations] = useState<Reservation[]>(
-    fallbackReservations,
+    initialReservations ?? [],
   );
+  const [reservationError, setReservationError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isHydratingReservations, setIsHydratingReservations] = useState(
-    isSupabaseConfigured && !disableHydration && !initialReservations,
+    !disableHydration && !initialReservations,
   );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedView, setSelectedView] = useState<ReservationView>('detail');
@@ -1121,7 +1112,7 @@ export default function DiningPage({
     onRootViewChange?.(true);
   }, [externalFeedbackSubmissions, onFeedbackMapViewChange, onRootViewChange]);
 
-  const visibleReservations = reservations.length > 0 ? reservations : RESERVATION_CATALOG;
+  const visibleReservations = reservations;
   const selectedReservation = visibleReservations.find(r => r.id === selectedId);
   const selectedScenario = selectedReservation
     ? feedbackScenariosByReservationId[selectedReservation.id] ?? FALLBACK_FEEDBACK_SCENARIOS[selectedReservation.id] ?? null
@@ -1428,37 +1419,20 @@ export default function DiningPage({
     let isCancelled = false;
     const revisionsBeforeHydration = new Map(localFeedbackRevisionsRef.current);
     const shouldShowBriefSkeleton =
-      isSupabaseConfigured &&
       !initialReservations &&
       !hasCompletedInitialReservationHydrationRef.current;
-    const fallbackReservationsTimer = shouldShowBriefSkeleton
-      ? window.setTimeout(() => {
-          if (isCancelled) {
-            return;
-          }
-
-          hasCompletedInitialReservationHydrationRef.current = true;
-          setReservations((current) => (current.length > 0 ? current : RESERVATION_CATALOG));
-          setIsHydratingReservations(false);
-        }, DINING_RESERVATION_HYDRATION_SKELETON_MS)
-      : null;
-
+    setReservationError(false);
     if (shouldShowBriefSkeleton) {
       setIsHydratingReservations(true);
     }
 
     void (async () => {
-      let didHydrateReservations = false;
 
       try {
-        const hydratedData = await hydrateReservationPageData();
+        const hydratedData = await hydrateReservationPageData({ expectedOwner });
 
         if (isCancelled) {
           return;
-        }
-
-        if (fallbackReservationsTimer) {
-          window.clearTimeout(fallbackReservationsTimer);
         }
 
         setReservations((current) => {
@@ -1466,7 +1440,8 @@ export default function DiningPage({
             hydratedData.reservations.map((reservation) => reservation.id),
           );
           const localReservations = current.filter(
-            (reservation) => !hydratedReservationIds.has(reservation.id),
+            (reservation) => consumedExternalFeedbackSubmissionIdsRef.current.has(reservation.id)
+              && !hydratedReservationIds.has(reservation.id),
           );
 
           return [...localReservations, ...hydratedData.reservations];
@@ -1491,13 +1466,10 @@ export default function DiningPage({
           current, hydratedData.feedbackScenariosByReservationId, protectedIds,
         ));
         hasCompletedInitialReservationHydrationRef.current = true;
-        didHydrateReservations = true;
       } catch {
-        if (!isCancelled && !shouldShowBriefSkeleton) {
-          setReservations((current) => (current.length > 0 ? current : RESERVATION_CATALOG));
-        }
+        if (!isCancelled) setReservationError(true);
       } finally {
-        if (!isCancelled && (didHydrateReservations || !shouldShowBriefSkeleton)) {
+        if (!isCancelled) {
           setIsHydratingReservations(false);
         }
       }
@@ -1505,11 +1477,8 @@ export default function DiningPage({
 
     return () => {
       isCancelled = true;
-      if (fallbackReservationsTimer) {
-        window.clearTimeout(fallbackReservationsTimer);
-      }
     };
-  }, [disableHydration, initialReservations]);
+  }, [disableHydration, expectedOwner, initialReservations, loadAttempt]);
 
   if (selectedReservation && selectedView === 'feedback' && selectedScenario) {
     return (
@@ -1675,15 +1644,13 @@ export default function DiningPage({
     );
   }
 
-  const upcoming = visibleReservations.filter(r => r.status !== 'completed');
-  const completed = visibleReservations.filter(r => r.status === 'completed');
   const needsMeasurementRefresh = isTasteMeasurementStale(measurementSnapshot);
   const measurementAgeLabel = getTasteMeasurementAgeLabel(measurementSnapshot);
   const measurementHighlights = getTasteMeasurementEntries(measurementSnapshot).sort(
     (left, right) => right.valueMm - left.valueMm,
   );
   const topTasteLabels = measurementHighlights.slice(0, 2).map((entry) => entry.label);
-  const shouldShowDishFeedbackSkeleton = isHydratingReservations || dishFeedbackItems.length === 0;
+  const shouldShowDishFeedbackSkeleton = isHydratingReservations;
 
   return (
     <div className="flex flex-col w-full h-full bg-[var(--tb-color-bg-page)]">
@@ -1737,7 +1704,11 @@ export default function DiningPage({
 
           </div>
 
-          {!isHydratingReservations && upcoming.length === 0 && completed.length === 0 && (
+          {reservationError && <p role="alert">예약 기록을 모두 불러오지 못했어요. <button type="button" className="min-h-11 underline" onClick={() => setLoadAttempt(n => n + 1)}>다시 시도</button></p>}
+          {!reservationError && !isHydratingReservations && visibleReservations.length > 0 && dishFeedbackItems.length === 0 && (
+            <p>아직 작성한 요리 피드백이 없어요.</p>
+          )}
+          {!reservationError && !isHydratingReservations && visibleReservations.length === 0 && (
             <HospitalityEmptyState
               actionLabel={needsMeasurementRefresh ? '현재 컨디션 다시 반영하기' : '현재 프로필 한 번 더 점검하기'}
               description="현재 미각 프로필은 이미 준비되어 있어요. 예약이 생기면 Taste Buddy가 지금의 반응을 셰프가 바로 이해할 수 있는 가이드로 바꿔 다음 다이닝 준비를 시작합니다."

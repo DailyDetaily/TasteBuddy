@@ -68,11 +68,6 @@ export interface PreferenceIntakeProfile {
   sharePreferenceWithRestaurant: SharePreferenceWithRestaurantOption | null;
 }
 
-const NONE_OPTION_IDS = {
-  allergies: 'allergies-none',
-  avoidedSignals: 'avoided-signals-none',
-  dietaryRestrictions: 'dietary-restrictions-none',
-} as const;
 
 const FLAVOR_INTENSITY_OPTIONS = [
   'very-light',

@@ -22,7 +22,10 @@ export function useGastronomyData(
   const [revision, setRevision] = useState(0);
   const [settledOwner, setSettledOwner] = useState<string | null>(null);
   useEffect(() => {
-    const changed = () => setRevision((n) => n + 1);
+    const changed = (event?: Event) => {
+      const changedOwner = (event as CustomEvent | undefined)?.detail?.owner;
+      if (!changedOwner || changedOwner === owner) setRevision((n) => n + 1);
+    };
     window.addEventListener(DINING_RECORDS_CHANGED, changed);
     window.addEventListener("online", changed);
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(DINING_RECORDS_CHANGED) : null;

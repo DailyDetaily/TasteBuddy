@@ -30,6 +30,7 @@ export function buildGastronomyData(
       typeof row.draft.dishResponses === "object",
   );
   const perception = buildDiningPerceptionRecords(local, remote);
+  const labelsByRecord = new Map(perception.sources.map(source => [source.id, source.selectedLabels]));
   const records: RecordRow[] = [];
   const localRemoteIDs = new Set(local.map((r) => r.remoteId).filter(Boolean));
   const meals = local.map((r) => ({
@@ -78,8 +79,7 @@ export function buildGastronomyData(
         date: null,
         savedAt: meal.savedAt || response.feedbackUpdatedAt || "",
         note: response.reflectionNote ?? "",
-        labels:
-          perception.sources.find((s) => s.id === id)?.selectedLabels ?? [],
+        labels: labelsByRecord.get(id) ?? [],
         source: "unknown",
       });
     }

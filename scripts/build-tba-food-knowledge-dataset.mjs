@@ -1,11 +1,11 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 
 const workspaceRoot = process.cwd();
-const bundledPythonPath =
-  '/Users/sinjunho/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3';
+const bundledPythonPath = path.join(os.homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3');
 
 const defaultKoreanSource = path.join(
   workspaceRoot,
@@ -232,6 +232,7 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
 
+    if (arg === '--reviewed-links') { options.reviewedLinks = true; continue; }
     if (arg === '--remap-taxonomy') { options.remapTaxonomy = true; continue; }
 
     if (arg === '--help' || arg === '-h') {
@@ -663,6 +664,24 @@ function createBridgeEntry({
   };
 }
 
+// Corrections verified against the food-name fields of the reviewed sockeye and coffee records.
+function applyReviewedLinks(entry) {
+  if (entry.kind !== 'korean-food') return entry;
+  const salmon = /^Sockeye salmon, (Raw|Roasted|Smoked)$/i.test(entry.canonicalName);
+  const coffee = /^커피,/.test(entry.koName) && /^Coffee,/.test(entry.canonicalName)
+    && !/tea|matcha|찻잎|녹차|홍차/i.test([entry.canonicalName, entry.koName, ...entry.aliases].join(' '));
+  if (!salmon && !coffee) return entry;
+  const sourceName = [entry.koName, entry.canonicalName, ...entry.aliases].join(' ');
+  const signals = inferSignalsFromText(sourceName, { dishKindIds: inferDishKindsFromFoodGroup(entry.foodGroup) });
+  const excluded = salmon
+    ? ['foodon:FOODON_02000056', 'foodon:FOODON_02000041', 'foodon:FOODON_03311461', 'foodon:FOODON_02000040']
+    : ['foodon:FOODON_03317489', 'foodon:FOODON_03304931', 'foodon:FOODON_03307858'];
+  const foodOnIds = entry.foodOnIds.filter(id => !excluded.includes(id));
+  const signalCount = signals.ingredientSignalIds.length + signals.processSignalIds.length + signals.lexiconIds.length;
+  const confidence = calculateConfidence({ foodOnIds, hasKoreanStandard: true, signalCount });
+  return { ...entry, ...signals, foodOnIds, confidence, surfaces: getSurfaceEligibility(confidence, entry.status) };
+}
+
 function buildTbaFoodKnowledgeBridge({ foodOnIndex, koreanCatalog, nativeCatalog }) {
   const entries = [];
 
@@ -781,7 +800,7 @@ function buildTbaFoodKnowledgeBridge({ foodOnIndex, koreanCatalog, nativeCatalog
       surfaceThresholds: SURFACE_THRESHOLDS,
     },
     count: deduped.size,
-    items: Array.from(deduped.values())
+    items: Array.from(deduped.values(), applyReviewedLinks)
       .sort((left, right) => (
         right.confidence - left.confidence ||
         left.koName.localeCompare(right.koName, 'ko')
@@ -807,7 +826,7 @@ function remapExistingTaxonomy(outRoot) {
   bridge.items=bridge.items.map(entry=>{
     const sourceText=sourceTextById.get(entry.id) ?? [entry.canonicalName,...entry.aliases,entry.foodGroup].join(' ');
     const mapped=inferSignalsFromText(sourceText,{dishKindIds:inferDishKindsFromFoodGroup(entry.foodGroup)});
-    return {...entry,...mapped};
+    return applyReviewedLinks({...entry,...mapped});
   });
   bridge.taxonomyVersion='dish-kind/2';
   bridge.count=bridge.items.length;
@@ -823,6 +842,13 @@ async function main() {
     return;
   }
 
+  if (options.reviewedLinks) {
+    const filename = path.join(options.outRoot, 'tba', 'tba-food-knowledge-bridge.json');
+    const bridge = readJson(filename);
+    bridge.items = bridge.items.map(applyReviewedLinks);
+    writeJson(filename, bridge);
+    return;
+  }
   if (options.remapTaxonomy) { remapExistingTaxonomy(options.outRoot); return; }
 
   const normalizedDir = path.join(options.outRoot, 'normalized');

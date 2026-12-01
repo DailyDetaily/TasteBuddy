@@ -34,7 +34,6 @@ import TasteChip from "../system/TasteChip";
 import CardScrollList from "../system/CardScrollList";
 import { TasteTintCardPreviewCard, TasteTintCardPreviewChips } from "./TasteTintCardInteractivePreview";
 import TasteTintCard from "../system/TasteTintCard";
-import TasteTintCardList from "../system/TasteTintCardList";
 import {
   Card,
   CardContent,
@@ -203,7 +202,6 @@ export default function CardGallery({
     nextStep: "다음 식사에서는 산미와 단맛이 겹치는 지점을 나눠 읽는 참고 포인트로 전달됩니다. 셰프의 의도를 바꾸기보다, 손님이 더 편안하게 받아들이는 속도를 돕는 쪽에 가깝습니다.",
     title: "셰프가 참고할 현재 프로필 가이드",
   };
-  const accentPalette = TASTE_TOKENS[accentTaste].palette;
 
   return (
     <div className="tb-section-stack">

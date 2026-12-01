@@ -229,7 +229,7 @@ export function nativeAnalysisGroups(
         evidenceIDs: finding.evidenceIDs,
         rows: [],
       });
-  for (const [key, patterns] of grouped(model.fitPatterns, (p) =>
+  for (const [, patterns] of grouped(model.fitPatterns, (p) =>
     JSON.stringify([p.attribute, p.reference ?? null]),
   )) {
     const baseline = patterns.find((p) => !p.conditions.length);

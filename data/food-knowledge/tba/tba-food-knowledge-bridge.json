@@ -7912,29 +7912,21 @@
         }
       ],
       "foodGroup": "차류",
-      "foodOnIds": [
-        "foodon:FOODON_03317489",
-        "foodon:FOODON_03307858"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.85,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -7961,28 +7953,21 @@
         }
       ],
       "foodGroup": "차류",
-      "foodOnIds": [
-        "foodon:FOODON_03317489"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.85,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -8010,30 +7995,21 @@
         }
       ],
       "foodGroup": "차류",
-      "foodOnIds": [
-        "foodon:FOODON_03317489",
-        "foodon:FOODON_03304931",
-        "foodon:FOODON_03307858"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.85,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -8061,30 +8037,21 @@
         }
       ],
       "foodGroup": "차류",
-      "foodOnIds": [
-        "foodon:FOODON_03317489",
-        "foodon:FOODON_03304931",
-        "foodon:FOODON_03307858"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.85,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -21181,29 +21148,21 @@
         }
       ],
       "foodGroup": "어패류 및 그 제품",
-      "foodOnIds": [
-        "foodon:FOODON_02000056",
-        "foodon:FOODON_02000041",
-        "foodon:FOODON_03311461"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "seafood",
         "grilled"
       ],
-      "ingredientSignalIds": [
-        "ingredient:shellfish"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [
         "process:grilled"
       ],
       "lexiconIds": [
-        "lexicon:shellfish-sweetness",
-        "lexicon:briny-sea",
         "lexicon:charred-aroma",
         "lexicon:roasted-aroma"
       ],
-      "confidence": 0.84,
+      "confidence": 0.725,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
@@ -90123,25 +90082,19 @@
       ],
       "foodGroup": "어패류 및 그 제품",
       "foodOnIds": [
-        "foodon:FOODON_03308223",
-        "foodon:FOODON_02000040"
+        "foodon:FOODON_03308223"
       ],
       "nativeFoodIds": [],
       "dishKindIds": [
         "seafood",
         "raw"
       ],
-      "ingredientSignalIds": [
-        "ingredient:shellfish"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [
         "process:raw"
       ],
-      "lexiconIds": [
-        "lexicon:shellfish-sweetness",
-        "lexicon:briny-sea"
-      ],
-      "confidence": 0.795,
+      "lexiconIds": [],
+      "confidence": 0.765,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
@@ -95731,29 +95684,21 @@
         }
       ],
       "foodGroup": "차류",
-      "foodOnIds": [
-        "foodon:FOODON_03317489",
-        "foodon:FOODON_03307858"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.795,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -95779,28 +95724,21 @@
         }
       ],
       "foodGroup": "차류",
-      "foodOnIds": [
-        "foodon:FOODON_03317489"
-      ],
+      "foodOnIds": [],
       "nativeFoodIds": [],
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.795,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -265809,23 +265747,18 @@
         "seafood",
         "smoked"
       ],
-      "ingredientSignalIds": [
-        "ingredient:shellfish"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [
         "process:smoked"
       ],
-      "lexiconIds": [
-        "lexicon:shellfish-sweetness",
-        "lexicon:briny-sea"
-      ],
-      "confidence": 0.725,
+      "lexiconIds": [],
+      "confidence": 0.695,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -270142,21 +270075,16 @@
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.725,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -270186,21 +270114,16 @@
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.725,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -270230,21 +270153,16 @@
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.725,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -270273,21 +270191,16 @@
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.725,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }
@@ -270318,21 +270231,16 @@
       "dishKindIds": [
         "beverage_pairing"
       ],
-      "ingredientSignalIds": [
-        "ingredient:tea"
-      ],
+      "ingredientSignalIds": [],
       "processSignalIds": [],
-      "lexiconIds": [
-        "lexicon:clean-bitterness",
-        "lexicon:aroma-lift"
-      ],
-      "confidence": 0.725,
+      "lexiconIds": [],
+      "confidence": 0.68,
       "status": "candidate",
       "surfaces": {
         "taste-bubble": true,
         "detail-tag": true,
         "dining-note": true,
-        "recommendation": true,
+        "recommendation": false,
         "chef-guide": false,
         "tcs": true
       }

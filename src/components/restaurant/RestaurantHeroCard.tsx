@@ -14,7 +14,6 @@ import Chip from '../system/Chip';
 import ImageBox from '../system/ImageBox';
 import SectionTitle from '../system/SectionTitle';
 import TasteChip from '../system/TasteChip';
-import { ICON_TOKENS } from '../../constants/designTokens';
 import type { RestaurantScoreTag } from './RestaurantScoreSummaryCard';
 
 export interface RestaurantHeroViewModel {

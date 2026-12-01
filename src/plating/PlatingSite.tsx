@@ -10,7 +10,6 @@ import {
 } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -68,7 +67,6 @@ const ComponentGuidelines = lazy(() => import("./ComponentGuidelines"));
 const SheetPresentation = lazy(() => import("./SheetPresentation"));
 const SummaryCardExamples = lazy(() => import("./SummaryCardExamples"));
 const Legacy = lazy(() => import("../pages/DesignSystemPage"));
-const rootSource = "/Users/sinjunho/Desktop/Taste Buddy/";
 const map = figmaMap as {
   components: Record<string, string>;
   pages: Record<string, string>;
@@ -184,7 +182,7 @@ function CopyButton({ value }: { value: string }) {
 }
 function SourceLink({ path }: { path: string }) {
   return (
-    <a className="pl-source" href={`vscode://file/${rootSource}${path}`}>
+    <a className="pl-source" href={`${import.meta.env.TB_SOURCE_LINK_BASE}${encodeURI(path)}`}>
       {path}
       <ArrowUpRight size={13} />
     </a>

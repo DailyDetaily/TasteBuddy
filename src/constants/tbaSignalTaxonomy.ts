@@ -10,7 +10,6 @@ import type {
 import type { TbaSignalDefinition, TbaSignalDomain } from '../types/tbaSignals';
 import {
   PERCEPTUAL_AXES,
-  type PerceptualAxis,
 } from '../types/tastePersonalization';
 
 const LEXICON_TASTE_BUBBLE_CATEGORIES: readonly TbaCoreTasteLexiconCategory[] = [

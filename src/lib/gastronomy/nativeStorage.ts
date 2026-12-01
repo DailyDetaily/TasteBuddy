@@ -3,7 +3,9 @@ import type { DiscoveryHistory } from "./nativeJournalPolicy";
 const DATABASE = "tastebuddy-native-records-v1";
 let connection: Promise<IDBDatabase> | undefined;
 function db() {
-  return (connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+  if (connection) return connection;
+  let blocked = false;
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 3);
     request.onupgradeneeded = () => {
       for (const store of [
@@ -16,14 +18,19 @@ function db() {
           request.result.createObjectStore(store);
     };
     request.onsuccess = () => {
-      request.result.onversionchange = () => {
-        request.result.close();
-        connection = undefined;
+      const database = request.result;
+      // A blocked open can still succeed after the caller has retried.
+      if (blocked) {
+        database.close();
+        return;
+      }
+      database.onversionchange = () => {
+        database.close();
+        if (connection === opening) connection = undefined;
       };
-      resolve(request.result);
+      resolve(database);
     };
     request.onerror = () => {
-      connection = undefined;
       reject(
         new Error(
           "이 브라우저에 기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.",
@@ -31,10 +38,15 @@ function db() {
       );
     };
     request.onblocked = () => {
-      connection = undefined;
+      blocked = true;
       reject(new Error("다른 창의 기록 저장이 끝난 뒤 다시 시도해 주세요."));
     };
-  }));
+  });
+  connection = opening;
+  void opening.catch(() => {
+    if (connection === opening) connection = undefined;
+  });
+  return opening;
 }
 async function read<T>(store: string, key: string): Promise<T | null> {
   const database = await db();

@@ -15,10 +15,10 @@ const session = { user: { id: 'survey-fixture-user', is_anonymous: false } };
     let inserting = false;
     const query: any = {
       insert(payload: any) { inserting = true; requests[requests.length - 1].payload = payload; if (!failInsert) stored = { id: 'survey-session', ...payload }; return query; },
-      select() { return query; }, eq() { return query; }, order() { return query; }, limit() { return query; }, in() { return query; },
+      select() { return query; }, eq() { return query; }, order() { return query; }, limit() { return query; }, range() { return query; }, in() { return query; },
       single: async () => ({ data: { id: 'survey-session' }, error: failInsert ? { message: 'fixture insert failure' } : null }),
       maybeSingle: async () => ({ data: stored, error: null }),
-      then(resolve: (value: unknown) => void) { resolve({ data: table === 'measurement_results' ? [] : stored ? [stored] : [], error: null }); },
+      then(resolve: (value: unknown) => void) { resolve({ count: stored ? 1 : 0, data: table === 'measurement_results' ? [] : stored ? [stored] : [], error: null }); },
     };
     return query;
   },

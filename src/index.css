@@ -1,10 +1,14 @@
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
 @import "tailwindcss" source("./");
 @import "./styles/globals.css";
 @import "./styles/design-system.css";
 @import "./styles/color-modes.css";
 @import "./styles/plating-motion.css";
 @import "./styles/sheet-presentation-tokens.css";
+
+@font-face { font-family: Pretendard; src: local("Pretendard Regular"), url("/plating/Pretendard-Regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Pretendard; src: local("Pretendard Medium"), url("/plating/Pretendard-Medium.otf") format("opentype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: Pretendard; src: local("Pretendard SemiBold"), url("/plating/Pretendard-SemiBold.otf") format("opentype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: Pretendard; src: local("Pretendard Bold"), url("/plating/Pretendard-Bold.otf") format("opentype"); font-weight: 700; font-display: swap; }
 
 @theme {
   --font-sans: "Pretendard", ui-sans-serif, system-ui, sans-serif;

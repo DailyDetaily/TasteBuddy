@@ -18,5 +18,9 @@ export async function withJournalLock<T>(
   const prior = locks.get(owner) ?? Promise.resolve();
   const result = prior.catch(() => {}).then(operation);
   locks.set(owner, result);
-  return result;
+  try {
+    return await result;
+  } finally {
+    if (locks.get(owner) === result) locks.delete(owner);
+  }
 }

@@ -11,7 +11,6 @@ import {
   mergeJournal,
   previewJournal,
   visibleDiscoveries,
-  type JournalItem,
 } from "../../lib/gastronomy/nativeJournalPolicy";
 import {
   buildNativeHomeDiscoveries,

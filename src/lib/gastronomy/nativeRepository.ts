@@ -50,9 +50,10 @@ export interface ArchiveTransport {
 }
 export function readValidatedNativeRecords(snapshot: NativeSnapshot): NativeRecord[] {
   const entries = readNativeRecords(snapshot);
+  const filenames = new Set(snapshot.photoFilenames);
   for (const entry of entries) {
     for (const filename of nativeRecordPhotoFilenames(entry)) {
-      if (typeof filename !== "string" || !/^[A-Za-z0-9_-]{1,251}\.jpg$/.test(filename) || !snapshot.photoFilenames.includes(filename))
+      if (typeof filename !== "string" || !/^[A-Za-z0-9_-]{1,251}\.jpg$/.test(filename) || !filenames.has(filename))
         throw new Error("기록 사진의 백업 목록이 일치하지 않아 원본을 유지했어요.");
     }
   }
@@ -231,7 +232,7 @@ export class NativeRepository {
   }
   async sync(owner: string): Promise<LocalArchive> {
     try {
-      const result = await this.syncPending(owner);
+      await this.syncPending(owner);
       return await this.storage.update(owner, (value) => ({
         ...value!,
         lastError: undefined,

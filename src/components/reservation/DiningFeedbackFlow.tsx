@@ -61,9 +61,6 @@ import {
   getDishKindLabel,
   inferDishKindIds,
 } from '../../constants/dishKindTags';
-import {
-  type TasteMeasurementSnapshot,
-} from '../../constants/tasteMeasurementData';
 import { ICON_TOKENS } from '../../constants/designTokens';
 import { resolvePublicMediaPath } from '../../lib/mediaAssets';
 import { cn } from '../ui/utils';
@@ -268,13 +265,6 @@ const feedbackSectionLabelClass = 'text-[12px] font-semibold text-[var(--tb-colo
 const feedbackBodyClass = 'leading-relaxed text-[var(--tb-color-text-subtle)]';
 const feedbackHintClass = 'text-[12px] font-semibold text-[var(--tb-color-text-faint)]';
 
-function InfoPill({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center rounded-full bg-[var(--tb-color-surface-base)] px-2.5 py-1 text-[10px] font-medium text-[var(--tb-color-text-subtle)]">
-      {children}
-    </span>
-  );
-}
 
 function QuickOptionGroup<T extends number | string>({
   onChange,
@@ -376,32 +366,6 @@ function findClosestDishChoice(dish: DiningDishMetadata, experience: TasteExperi
   return matchingChoices[0];
 }
 
-function getFallbackExperienceIdFromChoice(choice: DiningFeedbackChoice | undefined) {
-  if (!choice) {
-    return null;
-  }
-
-  const axisByTasteLabel: Record<string, TasteAxisId> = {
-    감칠맛: 'umami',
-    단맛: 'sweet',
-    신맛: 'sour',
-    쓴맛: 'bitter',
-    짠맛: 'salty',
-    지방맛: 'fat',
-  };
-  const axis = choice.affectedTastes.map((taste) => axisByTasteLabel[taste]).find(Boolean);
-
-  if (!axis) {
-    return null;
-  }
-
-  const isBalanced = /좋았|만족|이어졌|균형|안정/.test(choice.label);
-  return (
-    tasteExperienceWords.find(
-      (experience) => experience.axis === axis && experience.intensity === (isBalanced ? 2 : 3),
-    )?.id ?? null
-  );
-}
 
 function getTasteExperienceStyle(
   axis: TasteAxisId,
@@ -472,14 +436,6 @@ interface TasteExperienceHexPoint {
   y: number;
 }
 
-function getRadialPoint(angle: number, radius: number) {
-  const radians = (angle * Math.PI) / 180;
-
-  return {
-    x: Math.cos(radians) * radius,
-    y: Math.sin(radians) * radius,
-  };
-}
 
 function normalizeAngle(angle: number) {
   return ((angle % 360) + 360) % 360;
@@ -986,14 +942,6 @@ export function TasteExperienceMap({
     animateMapZoomTo(BUBBLE_MAP_SELECTED_ZOOM, anchorPoint);
   };
 
-  const shrinkMapToEntryZoom = (anchorPoint?: { x: number; y: number }) => {
-    if (!hasExpandedMapZoomRef.current) {
-      return;
-    }
-
-    hasExpandedMapZoomRef.current = false;
-    animateMapZoomTo(BUBBLE_MAP_ENTRY_ZOOM, anchorPoint);
-  };
 
   const snapMapToTarget = (target: TasteExperienceSnapTarget) => {
     const nextZoom = target.kind === 'neutral' ? BUBBLE_MAP_ENTRY_ZOOM : BUBBLE_MAP_SELECTED_ZOOM;
@@ -2255,13 +2203,6 @@ function DiningDishResultCard({
   );
 }
 
-function softenRecommendationCopy(recommendation: string) {
-  return recommendation
-    .replace(/해보세요\./g, '하는 방향이 더 잘 맞을 수 있어요.')
-    .replace(/좋습니다\./g, '좋을 수 있어요.')
-    .replace(/편이 좋습니다\./g, '편이 더 잘 맞을 수 있어요.')
-    .replace(/편이 좋습니다/g, '편이 더 잘 맞을 수 있어요');
-}
 
 interface DiningFeedbackScreenProps {
   draft: DiningFeedbackDraft;
@@ -2924,7 +2865,7 @@ export function DiningFeedbackScreen({
               return;
             }
 
-            const nextExperienceIds = selectTasteExperience(experience);
+            selectTasteExperience(experience);
             setSearchedExperienceId(null);
           }}
         />

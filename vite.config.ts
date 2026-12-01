@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: {
+    'import.meta.env.TB_SOURCE_LINK_BASE': JSON.stringify(command === 'serve'
+      ? `vscode://file/${encodeURI(__dirname)}/`
+      : 'https://github.com/DailyDetaily/TasteBuddy/blob/main/'),
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -23,26 +28,26 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/symbol.png',
+            src: '/icons/symbol-192.png',
             sizes: '192x192',
             type: 'image/png',
           },
           {
-            src: '/symbol.png',
+            src: '/icons/symbol-512.png',
             sizes: '512x512',
             type: 'image/png',
           },
           {
-            src: '/symbol.png',
+            src: '/icons/symbol-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable',
+            purpose: 'maskable',
           },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,json}'],
-        globIgnores: ['**/ocr/**'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,json}', 'plating/Pretendard-Regular.otf'],
+        globIgnores: ['**/ocr/**', 'plating/**/*.{png,jpg,svg,webp,json,js,html,css}', 'onboarding-assets/**', 'onboarding-screens.html', 'assets/{PlatingSite,DesignSystemPage,DesignSystemPreviewPage,FigmaWorksPreviewPage,TbaAdminPage,SheetPresentationPreview}-*'],
         runtimeCaching: [{urlPattern: /\/ocr\/v7\//, handler: 'CacheFirst', options: {cacheName:'tastebuddy-ocr-v7',expiration:{maxEntries:20,maxAgeSeconds:31536000},cacheableResponse:{statuses:[200]}}}],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
@@ -136,4 +141,4 @@ export default defineConfig({
     port: 3001,
     strictPort: true,
   },
-});
+}));

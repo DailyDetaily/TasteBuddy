@@ -276,33 +276,7 @@ function getChefRecommendationItems(items: TasteMatchFeedItem[], viewerProfile?:
   });
 }
 
-function getLegacyBuddyRecommendationItems(items: TasteMatchFeedItem[]) {
-  const buddyMap = new Map<string, TasteMatchFeedItem>();
 
-  for (const item of items) {
-    const existing = buddyMap.get(item.reviewerId);
-
-    if (!existing || item.matchScore > existing.matchScore) {
-      buddyMap.set(item.reviewerId, item);
-    }
-  }
-
-  return Array.from(buddyMap.values()).sort((left, right) => right.matchScore - left.matchScore);
-}
-
-function getLegacyRestaurantRecommendationItems(items: TasteMatchFeedItem[]) {
-  const restaurantMap = new Map<string, TasteMatchFeedItem>();
-
-  for (const item of items) {
-    const existing = restaurantMap.get(item.restaurantId);
-
-    if (!existing || item.matchScore > existing.matchScore) {
-      restaurantMap.set(item.restaurantId, item);
-    }
-  }
-
-  return Array.from(restaurantMap.values()).sort((left, right) => right.matchScore - left.matchScore);
-}
 
 function getChefNameForRestaurant(restaurantName: string) {
   const normalizedRestaurantName = restaurantName.replace(/\s|\(|\)|Lysée|Lysee/g, '');

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { NativeRecord } from "./nativeRecord";
 import type { NativeAnalysisSnapshot } from "./nativeAnalysis";
 import { useNativeJournal } from "./useNativeJournal";
 export function useNativePalateData(owner: string, active = true) {
   const journal = useNativeJournal(owner, active);
-  const analysis = useNativeAnalysis(journal.entries, owner, !!journal.archive && journal.canEdit);
+  const analysis = useNativeAnalysis(journal.entries, owner, active && journal.canEdit);
   return { journal, analysis };
 }
 export type NativePalateData = ReturnType<typeof useNativePalateData>;
@@ -13,7 +13,7 @@ export function useNativeAnalysis(
   owner: string,
   ready: boolean,
 ) {
-  const key = JSON.stringify(entries);
+  const key = useMemo(() => ready ? JSON.stringify(entries) : null, [entries, ready]);
   const [attempt, setAttempt] = useState(0);
   const [value, setValue] = useState<{
     owner: string;
@@ -22,7 +22,7 @@ export function useNativeAnalysis(
     error?: string;
   } | null>(null);
   useEffect(() => {
-    if (!ready) return;
+    if (key === null) return;
     let worker: Worker;
     try {
       worker = new Worker(
@@ -41,7 +41,7 @@ export function useNativeAnalysis(
         });
         worker.terminate();
       };
-      worker.postMessage({ entries: JSON.parse(key), owner });
+      worker.postMessage(key);
     } catch {
       setValue({
         owner,
@@ -50,7 +50,7 @@ export function useNativeAnalysis(
       });
     }
     return () => worker?.terminate();
-  }, [key, owner, ready, attempt]);
+  }, [key, owner, attempt]);
   const current = ready && value?.owner === owner && value.key === key ? value : null;
   return {
     owner: current?.owner ?? null,

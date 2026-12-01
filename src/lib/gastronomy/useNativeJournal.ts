@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readValidatedNativeRecords, type LocalArchive } from "./nativeRepository";
 import { nativeRepository, withJournalLock } from "./nativeRuntime";
 import {
@@ -149,13 +149,14 @@ export function useNativeJournal(owner: string, active = true) {
       );
     }
   }, [owner]);
-  let entries: NativeRecord[] = [];
-  let parseError: string | null = null;
-  try {
-    if (archive) entries = readValidatedNativeRecords(archive.snapshot);
-  } catch (e) {
-    parseError = e instanceof Error ? e.message : "원본을 읽지 못했어요.";
-  }
+  const snapshot = archive?.snapshot;
+  const { entries, parseError } = useMemo(() => {
+    try {
+      return { entries: snapshot ? readValidatedNativeRecords(snapshot) : [], parseError: null };
+    } catch (e) {
+      return { entries: [], parseError: e instanceof Error ? e.message : "원본을 읽지 못했어요." };
+    }
+  }, [snapshot]);
   return {
     archive,
     entries,

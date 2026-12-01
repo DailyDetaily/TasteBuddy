@@ -1,8 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-const sourceRoot = "/Users/sinjunho/Desktop/Taste Buddy BX Plan/public";
+const sourceRoot = process.env.TB_BX_PUBLIC_DIR || fileURLToPath(new URL("../../Taste Buddy BX Plan/public/", import.meta.url));
 const registryPath = path.join(sourceRoot, "portfolio-media.js");
 const { portfolioMedia } = await import(
   "data:text/javascript;base64," +

@@ -1,17 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import svgPaths from "./svg-h9nsrm0gkv";
-// import imgImage from "figma:asset/0681bae57cc99eb9acba0a48c532d82e73863896.png";
-// import imgImage1 from "figma:asset/c778d4444bb95d0a798d28fe5acdfe85cf6ffc14.png";
-// import imgImage2 from "figma:asset/2220fac5adaafaa71708a4ae95760913fe178d89.png";
 import chefHwangJeongin from "../assets/HwangJeongin.png";
 import chefLeeEunji from "../assets/LeeEunji.png";
 import chefLimJeongsik from "../assets/LimJeongsik.png";
 import chefHyunseokChoi from "../assets/HyunseokChoi.png";
 import chefSonJongwon from "../assets/SonJongwon.png";
 import chefLeeJun from "../assets/LeeJun.png";
-import { LineChart, Line, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
+import { LineChart, Line, ResponsiveContainer } from "recharts";
 import TasteChip from "../components/system/TasteChip";
-import TopAppBar from "../components/TopAppBar";
 import ChefAvatar from "../components/system/ChefAvatar";
 import CardDetailLabel from "../components/system/CardDetailLabel";
 import TasteInsightSummaryCard from "../components/system/TasteInsightSummaryCard";
@@ -37,14 +32,6 @@ import {
   type TasteMeasurementSnapshot,
 } from "../constants/tasteMeasurementData";
 import {
-  hydrateRecentMeasurementSnapshots,
-  hydrateReservationPageData,
-  hydrateRestaurantContentCatalog,
-  type RestaurantContentDish,
-} from "../lib/tasteBuddySupabase";
-import {
-  Star as StarIcon,
-  StarHalf as StarHalfIcon,
   Clock as ClockIcon,
   Search as SearchIcon,
   ChevronDown as ChevronDownIcon,
@@ -57,9 +44,6 @@ const wrapIcon = (IconComponent: React.ElementType) => {
     <IconComponent {...props} style={{ fontSize: size ?? fontSize, width: size ?? fontSize, height: size ?? fontSize, ...style }} />
   );
 };
-
-const Star = wrapIcon(StarIcon);
-const StarHalf = wrapIcon(StarHalfIcon);
 const Clock = wrapIcon(ClockIcon);
 const Search = wrapIcon(SearchIcon);
 const ChevronDown = wrapIcon(ChevronDownIcon);
@@ -195,13 +179,6 @@ const HOME_TASTE_PROFILE_CARD = {
     "다음 추천과 셰프 메모에는 단맛 자극은 과하게 올리지 않고, 감칠맛은 깊이보다 잔향과 밀도를 보강하는 방향으로 반영됩니다.",
   title: "체중 감소 뒤 반응이 달라졌어요",
 } as const;
-const HOME_TASTE_PROFILE_CIRCLE_GRADIENT = buildTasteAdjustmentGradient(
-  HOME_TASTE_PROFILE_CARD.details.map((detail) => ({
-    taste: detail.parentTaste,
-    change: detail.change,
-  })),
-  { direction: "to bottom", useTint: false },
-);
 const HOME_TASTE_PROFILE_WEEKLY_SERIES = [
   { label: "6.10", "단맛": 1.8, "감칠맛": -1.4, "신맛": 0.4, "쓴맛": -0.8, "짠맛": 0.7, "지방맛": -0.5 },
   { label: "6.11", "단맛": 3.2, "감칠맛": -2.9, "신맛": 0.9, "쓴맛": -1.1, "짠맛": 0.4, "지방맛": -0.9 },
@@ -256,13 +233,6 @@ const HOME_SPECIAL_NOTE_CARD = {
   title: "발효 풍미에 예민한 편",
   translationStatusLabel: "다음 예약 반영 중",
 } as const;
-const HOME_SPECIAL_NOTE_CIRCLE_GRADIENT = buildTasteAdjustmentGradient(
-  HOME_SPECIAL_NOTE_CARD.details.map((detail) => ({
-    taste: detail.parentTaste,
-    change: detail.change,
-  })),
-  { direction: "to bottom", useTint: false },
-);
 
 function cloneHomeTrendDetail(detail: HomeTrendDetail): HomeTrendDetail {
   return {
@@ -301,247 +271,6 @@ function parseTasteChangeValue(change: number | string) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function getHomeTasteProfileSummaryDetails() {
-  const detailsWithValue = HOME_TASTE_PROFILE_CARD.details.map((detail) => ({
-    detail,
-    numericChange: parseTasteChangeValue(detail.change),
-  }));
-
-  const highestIncrease =
-    detailsWithValue
-      .filter((item) => item.numericChange > 0)
-      .sort((left, right) => right.numericChange - left.numericChange)[0] ??
-    [...detailsWithValue].sort((left, right) => right.numericChange - left.numericChange)[0];
-
-  const biggestDecrease =
-    detailsWithValue
-      .filter((item) => item.numericChange < 0)
-      .sort((left, right) => left.numericChange - right.numericChange)[0] ??
-    [...detailsWithValue].sort((left, right) => left.numericChange - right.numericChange)[0];
-
-  const summaryDetails: Array<(typeof HOME_TASTE_PROFILE_CARD.details)[number]> = [];
-
-  if (highestIncrease?.detail) {
-    summaryDetails.push(highestIncrease.detail);
-  }
-
-  if (
-    biggestDecrease?.detail &&
-    biggestDecrease.detail.detailLabel !== highestIncrease?.detail?.detailLabel
-  ) {
-    summaryDetails.push(biggestDecrease.detail);
-  }
-
-  return summaryDetails;
-}
-
-const HOME_TASTE_PROFILE_SUMMARY_DETAILS = getHomeTasteProfileSummaryDetails();
-
-function getHomeSpecialNoteSummaryDetails() {
-  const detailsWithValue = HOME_SPECIAL_NOTE_CARD.details.map((detail) => ({
-    detail,
-    numericChange: parseTasteChangeValue(detail.change),
-  }));
-
-  const highestIncrease =
-    detailsWithValue
-      .filter((item) => item.numericChange > 0)
-      .sort((left, right) => right.numericChange - left.numericChange)[0] ??
-    [...detailsWithValue].sort((left, right) => right.numericChange - left.numericChange)[0];
-
-  const biggestDecrease =
-    detailsWithValue
-      .filter((item) => item.numericChange < 0)
-      .sort((left, right) => left.numericChange - right.numericChange)[0] ??
-    [...detailsWithValue].sort((left, right) => left.numericChange - right.numericChange)[0];
-
-  const summaryDetails: Array<(typeof HOME_SPECIAL_NOTE_CARD.details)[number]> = [];
-
-  if (highestIncrease?.detail) {
-    summaryDetails.push(highestIncrease.detail);
-  }
-
-  if (
-    biggestDecrease?.detail &&
-    biggestDecrease.detail.detailLabel !== highestIncrease?.detail?.detailLabel
-  ) {
-    summaryDetails.push(biggestDecrease.detail);
-  }
-
-  return summaryDetails;
-}
-
-const HOME_SPECIAL_NOTE_SUMMARY_DETAILS = getHomeSpecialNoteSummaryDetails();
-
-function Heading() {
-  return (
-    <div className="basis-0 content-stretch flex gap-[10px] grow items-center justify-center min-h-px min-w-px relative shrink-0" data-name="Heading">
-      <p className="basis-0 font-['Pretendard_Variable:Bold',sans-serif] font-bold grow leading-[1.4] min-h-px min-w-px relative shrink-0 text-[18px] text-black tracking-[-0.24px]">셰프 매칭</p>
-    </div>
-  );
-}
-
-function Content1() {
-  return (
-    <div className="content-stretch flex gap-[6px] items-center relative shrink-0" data-name="Content">
-      <p className="font-['Pretendard_Variable:Medium',sans-serif] font-medium leading-[1.273] relative shrink-0 text-[12px] text-[grey] text-nowrap text-right tracking-[0.3421px] whitespace-pre">자세히 보기</p>
-      <div className="flex items-center justify-center relative shrink-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[8px] relative w-[4px]">
-            <div className="absolute inset-[-6.25%_-12.5%]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 5 9">
-                <path d="M4.5 0.5L0.5 4.5L4.5 8.5" id="Vector 143" stroke="var(--stroke-0, #808080)" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MoreInfo() {
-  return (
-    <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="More info">
-      <Content1 />
-    </div>
-  );
-}
-
-function MoreInfo1() {
-  return (
-    <div className="content-stretch flex h-full items-center justify-center relative shrink-0" data-name="More Info">
-      <MoreInfo />
-    </div>
-  );
-}
-
-function Heading1() {
-  return (
-    <div className="content-stretch flex gap-[8px] items-end relative shrink-0 w-full" data-name="Heading">
-      <Heading />
-      <div className="flex flex-row items-end self-stretch">
-        <MoreInfo1 />
-      </div>
-    </div>
-  );
-}
-
-function Info() {
-  return (
-    <div className="content-stretch flex flex-col gap-[8px] items-start relative shrink-0" data-name="Info">
-      <p className="font-['Pretendard_Variable:Bold',sans-serif] font-bold relative shrink-0 text-[var(--tb-color-text-primary)] text-[14px] w-full">황정인 셰프</p>
-      <p className="font-['Pretendard_Variable:Regular',sans-serif] font-normal relative shrink-0 text-[10px] text-[var(--tb-color-text-muted)] w-full">레스토랑 베누</p>
-    </div>
-  );
-}
-
-function Info1() {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start leading-[normal] relative shrink-0" data-name="Info">
-      <Info />
-      <p className="font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold relative shrink-0 text-[var(--tb-color-text-primary)] text-[10px] text-nowrap whitespace-pre">매칭률 75%</p>
-    </div>
-  );
-}
-
-function Content2() {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start relative shrink-0" data-name="Content">
-      <div className="relative rounded-[8px] shrink-0 size-[48px]" data-name="Image">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none rounded-[8px]">
-          <img alt="" className="absolute h-[224%] left-[-27.29%] max-w-none top-[-1.88%] w-[179.2%] object-cover" src={chefHwangJeongin} />
-        </div>
-      </div>
-      <Info1 />
-    </div>
-  );
-}
-
-function Cards() {
-  return (
-    <div className="bg-[#ffebcc] box-border content-stretch flex flex-col gap-[12px] items-start overflow-clip p-[12px] relative rounded-[20px] shrink-0 size-[132px] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--tb-shadow-strong)] active:scale-[0.99] cursor-pointer" data-name="Cards">
-      <Content2 />
-    </div>
-  );
-}
-
-function Info2() {
-  return (
-    <div className="content-stretch flex flex-col gap-[8px] items-start relative shrink-0" data-name="Info">
-      <p className="font-['Pretendard_Variable:Bold',sans-serif] font-bold relative shrink-0 text-[var(--tb-color-text-primary)] text-[14px] w-full">이은지 셰프</p>
-      <p className="font-['Pretendard_Variable:Regular',sans-serif] font-normal relative shrink-0 text-[10px] text-[var(--tb-color-text-muted)] w-full">숍 리제 (Lysée)</p>
-    </div>
-  );
-}
-
-function Info3() {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start leading-[normal] relative shrink-0" data-name="Info">
-      <Info2 />
-      <p className="font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold relative shrink-0 text-[var(--tb-color-text-primary)] text-[10px] text-nowrap whitespace-pre">매칭률 72%</p>
-    </div>
-  );
-}
-
-function Content3() {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start relative shrink-0" data-name="Content">
-      <div className="relative rounded-[8px] shrink-0 size-[48px]" data-name="Image">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none rounded-[8px]">
-          <img alt="" className="absolute h-[338.39%] left-[-85.36%] max-w-none top-[-32.13%] w-[270.71%] object-cover" src={chefLeeEunji} />
-        </div>
-      </div>
-      <Info3 />
-    </div>
-  );
-}
-
-function Cards1() {
-  return (
-    <div className="bg-[#fff7cc] box-border content-stretch flex flex-col gap-[12px] items-start overflow-clip p-[12px] relative rounded-[20px] shrink-0 size-[132px] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--tb-shadow-strong)] active:scale-[0.99] cursor-pointer" data-name="Cards">
-      <Content3 />
-    </div>
-  );
-}
-
-function Info4() {
-  return (
-    <div className="content-stretch flex flex-col gap-[8px] items-start relative shrink-0" data-name="Info">
-      <p className="font-['Pretendard_Variable:Bold',sans-serif] font-bold relative shrink-0 text-[var(--tb-color-text-primary)] text-[14px] w-full">임정식 셰프</p>
-      <p className="font-['Pretendard_Variable:Regular',sans-serif] font-normal relative shrink-0 text-[10px] text-[var(--tb-color-text-muted)] w-full">정식당</p>
-    </div>
-  );
-}
-
-function Info5() {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start leading-[normal] relative shrink-0" data-name="Info">
-      <Info4 />
-      <p className="font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold relative shrink-0 text-[var(--tb-color-text-primary)] text-[10px] text-nowrap whitespace-pre">매칭률 70%</p>
-    </div>
-  );
-}
-
-function Content4() {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start relative shrink-0" data-name="Content">
-      <div className="relative rounded-[8px] shrink-0 size-[48px]" data-name="Image">
-        <img alt="" className="absolute inset-0 max-w-none object-50%-50% object-cover pointer-events-none rounded-[8px] size-full" src={chefLimJeongsik} />
-      </div>
-      <Info5 />
-    </div>
-  );
-}
-
-function Cards2() {
-  return (
-    <div className="bg-[#eaf4cc] box-border content-stretch flex flex-col gap-[12px] items-start overflow-clip p-[12px] relative rounded-[20px] shrink-0 size-[132px] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--tb-shadow-strong)] active:scale-[0.99] cursor-pointer" data-name="Cards">
-      <Content4 />
-    </div>
-  );
-}
-
 const CHEF_IMAGE_BY_NAME: Record<string, string> = {
   "손종원": chefSonJongwon,
   "이은지": chefLeeEunji,
@@ -576,77 +305,6 @@ function buildHomeChefCardsFromReservations(reservations: ReservationRecord[]) {
   }
 
   return Array.from(uniqueChefs.values())
-    .sort((left, right) => right.match - left.match)
-    .slice(0, 6);
-}
-
-function buildHomeChefCardsFromContent(dishes: RestaurantContentDish[]) {
-  if (dishes.length === 0) {
-    return [];
-  }
-
-  const groupedByRestaurant = new Map<
-    string,
-    {
-      chef: string;
-      dishCount: number;
-      match: number;
-      restaurant: string;
-      taste: string;
-    }
-  >();
-
-  for (const dish of dishes) {
-    const current = groupedByRestaurant.get(dish.restaurantSlug);
-    const match = 58 + Math.min(37, Math.round(dish.confidence * 35));
-
-    if (!current) {
-      groupedByRestaurant.set(dish.restaurantSlug, {
-        chef: dish.chef,
-        restaurant: dish.restaurant,
-        dishCount: 1,
-        match,
-        taste: TASTE_TOKENS[dish.dominantTaste].label,
-      });
-      continue;
-    }
-
-    current.dishCount += 1;
-    current.match = Math.max(current.match, match);
-  }
-
-  return [...groupedByRestaurant.values()]
-    .sort((left, right) => {
-      if (right.dishCount !== left.dishCount) {
-        return right.dishCount - left.dishCount;
-      }
-
-      return right.match - left.match;
-    })
-    .slice(0, 6)
-    .map((entry) => ({
-      name: entry.chef.endsWith("셰프") ? entry.chef : `${entry.chef} 셰프`,
-      restaurant: entry.restaurant,
-      match: entry.match,
-      image: getChefImageByName(entry.chef),
-      taste: entry.taste,
-    }));
-}
-
-function mergeHomeChefCards(
-  reservationCards: HomeChefCardData[],
-  contentCards: HomeChefCardData[],
-) {
-  const merged = new Map<string, HomeChefCardData>();
-
-  for (const card of [...reservationCards, ...contentCards]) {
-    const key = `${card.name}:${card.restaurant}`;
-    if (!merged.has(key)) {
-      merged.set(key, card);
-    }
-  }
-
-  return Array.from(merged.values())
     .sort((left, right) => right.match - left.match)
     .slice(0, 6);
 }
@@ -870,170 +528,6 @@ function buildHomeAdjustmentHistory(
     .sort((left, right) => getHistoryTimestampValue(right) - getHistoryTimestampValue(left));
 }
 
-function buildContentHistoryDate(index: number) {
-  const baseDate = new Date("2026-03-29T12:00:00+09:00");
-  baseDate.setDate(baseDate.getDate() - index);
-  const year = baseDate.getFullYear();
-  const month = `${baseDate.getMonth() + 1}`.padStart(2, "0");
-  const day = `${baseDate.getDate()}`.padStart(2, "0");
-  return `${year}.${month}.${day}`;
-}
-
-function buildContentHistoryAdjustments(dish: RestaurantContentDish) {
-  return Object.entries(dish.tasteVector)
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, 2)
-    .map(([tasteId, value]) => ({
-      taste: TASTE_TOKENS[tasteId as TasteId].label,
-      change: `+${Math.max(4, Math.round(value * 18))}%`,
-    }));
-}
-
-function buildContentHistoryDetail(
-  dish: RestaurantContentDish,
-  adjustments: HomeAdjustmentHistoryItem["adjustments"],
-): HomeAdjustmentHistoryItem["adjustmentDetail"] {
-  const summary = adjustments.map((adjustment) => ({
-    taste: adjustment.taste,
-    value: Number.parseInt(adjustment.change.replace("%", ""), 10) || 0,
-    label: adjustment.taste,
-  }));
-  const leadIngredients = dish.ingredients.slice(0, 3).join(", ");
-
-  return {
-    method: {
-      minus: {
-        name: "직접적인 자극",
-        desc: `${dish.courseLabel} 코스의 결을 해치지 않으면서 첫 인상을 한 단계 정리하는 방향을 기준으로 봤어요.`,
-        icon: "📉",
-      },
-      plus: {
-        name: `${adjustments[0]?.taste ?? "감칠맛"} 전달`,
-        desc: `${dish.title}처럼 ${adjustments[0]?.taste ?? "감칠맛"} 축이 또렷한 메뉴는 현재 프로필에서 더 선명하게 읽힐 가능성이 있어요.`,
-        icon: "📈",
-      },
-    },
-    summary,
-    quote: leadIngredients
-      ? `"주재료 ${leadIngredients} 구성이 현재 반응 축과 비교적 잘 맞는 실제 메뉴 후보예요."`
-      : `"${dish.restaurant}의 ${dish.title}은 현재 프로필에서 주목해볼 실제 메뉴 후보예요."`,
-    evaluation: {
-      question: `${dish.restaurant}의 ${dish.title}을 다음 추천 후보로 보고 싶으신가요?`,
-      options: {
-        positive: "추천 후보로 좋아요",
-        negative1: "조금 더 가볍게",
-        negative2: "조금 더 선명하게",
-      },
-    },
-  };
-}
-
-function selectDiverseContentDishes(
-  dishes: RestaurantContentDish[],
-  limit: number,
-) {
-  const ranked = dishes.slice().sort((left, right) => {
-    const confidenceDelta = right.confidence - left.confidence;
-
-    if (confidenceDelta !== 0) {
-      return confidenceDelta;
-    }
-
-    return left.restaurant.localeCompare(right.restaurant, "ko");
-  });
-  const selected: RestaurantContentDish[] = [];
-  const seenRestaurants = new Set<string>();
-
-  for (const dish of ranked) {
-    if (seenRestaurants.has(dish.restaurant)) {
-      continue;
-    }
-
-    seenRestaurants.add(dish.restaurant);
-    selected.push(dish);
-
-    if (selected.length === limit) {
-      return selected;
-    }
-  }
-
-  for (const dish of ranked) {
-    if (selected.some((item) => item.id === dish.id)) {
-      continue;
-    }
-
-    selected.push(dish);
-
-    if (selected.length === limit) {
-      break;
-    }
-  }
-
-  return selected;
-}
-
-function buildHomeAdjustmentHistoryFromContent(dishes: RestaurantContentDish[]) {
-  return selectDiverseContentDishes(dishes, 5)
-    .map<HomeAdjustmentHistoryItem>((dish, index) => {
-      const adjustments = buildContentHistoryAdjustments(dish);
-
-      return {
-        id: 9000 + index,
-        menu: dish.title,
-        chefName: dish.chef,
-        restaurant: dish.restaurant,
-        date: buildContentHistoryDate(index),
-        time: `${dish.courseLabel} 코스`,
-        duration: dish.seasonLabel ?? "실제 메뉴 데이터",
-        image: getChefImageByName(dish.chef),
-        satisfaction: 0,
-        color: getTasteBg(adjustments[0]?.taste ?? "감칠맛"),
-        adjustments,
-        feedbackLabel: "실제 메뉴 데이터",
-        badgeColor: getTasteColor(adjustments[0]?.taste ?? "감칠맛"),
-        isExpanded: false,
-        selectedIntensity: null,
-        likedTastes: dish.ingredients.slice(0, 2),
-        neededAdjustments: [],
-        adjustmentDetail: buildContentHistoryDetail(dish, adjustments),
-      };
-    });
-}
-
-function mergeHomeAdjustmentHistory(
-  reservationHistory: HomeAdjustmentHistoryItem[],
-  contentHistory: HomeAdjustmentHistoryItem[],
-) {
-  if (contentHistory.length === 0) {
-    return reservationHistory;
-  }
-
-  const merged: HomeAdjustmentHistoryItem[] = [];
-  const seenKeys = new Set<string>();
-  const pushIfNeeded = (item: HomeAdjustmentHistoryItem | undefined) => {
-    if (!item) {
-      return;
-    }
-
-    const key = `${item.restaurant}:${item.menu}`;
-    if (seenKeys.has(key)) {
-      return;
-    }
-
-    seenKeys.add(key);
-    merged.push(item);
-  };
-
-  const maxLength = Math.max(reservationHistory.length, contentHistory.length);
-
-  for (let index = 0; index < maxLength; index += 1) {
-    pushIfNeeded(reservationHistory[index]);
-    pushIfNeeded(contentHistory[index]);
-  }
-
-  return merged;
-}
-
 function formatSignedPercent(value: number) {
   const rounded = Number(value.toFixed(1));
   return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}%`;
@@ -1073,24 +567,6 @@ function getHomeCardSummaryDetails(details: HomeTrendDetail[]) {
   return summaryDetails;
 }
 
-function getHomeKeywordTasteLabel(keyword: string) {
-  return TASTE_IDS
-    .map((tasteId) => TASTE_TOKENS[tasteId].label)
-    .find((label) => keyword.startsWith(label));
-}
-
-function HomeKeywordChip({ keyword }: { keyword: string }) {
-  const tasteLabel = getHomeKeywordTasteLabel(keyword);
-
-  if (!tasteLabel) {
-    return <TasteChip taste={keyword} tone="neutral" />;
-  }
-
-  const value = keyword.slice(tasteLabel.length).trim();
-
-  return <TasteChip taste={tasteLabel} value={value || undefined} />;
-}
-
 function buildHomeCardCircleGradient(details: HomeTrendDetail[]) {
   return buildTasteAdjustmentGradient(
     details.map((detail) => ({
@@ -1118,26 +594,6 @@ function getTastePercentDelta(snapshot: TasteMeasurementSnapshot, tasteId: Taste
   }
 
   return Number((((value - average) / average) * 100).toFixed(1));
-}
-
-function mergeMeasurementSnapshots(
-  snapshots: TasteMeasurementSnapshot[],
-  latestSnapshot: TasteMeasurementSnapshot | null,
-) {
-  const mergedSnapshots = new Map<string, TasteMeasurementSnapshot>();
-
-  snapshots.forEach((snapshot) => {
-    mergedSnapshots.set(snapshot.measuredAt, snapshot);
-  });
-
-  if (latestSnapshot) {
-    mergedSnapshots.set(latestSnapshot.measuredAt, latestSnapshot);
-  }
-
-  return [...mergedSnapshots.values()].sort(
-    (left, right) =>
-      new Date(left.measuredAt).getTime() - new Date(right.measuredAt).getTime(),
-  );
 }
 
 function buildMeasurementSeriesFromSnapshots(
@@ -1518,56 +974,6 @@ function EmptyChefCard({ index }: { index: number }) {
   );
 }
 
-function Content5({ featuredChefs }: { featuredChefs: HomeChefCardData[] }) {
-  if (featuredChefs.length === 0) {
-    return (
-      <div className="content-stretch flex flex-col gap-3 items-start relative shrink-0 w-full">
-        <div className="content-stretch flex gap-3 items-start relative shrink-0 w-[calc(100%+40px)] mx-[-20px] px-[20px] overflow-x-auto pt-2 pb-1 no-scrollbar">
-          {[0, 1, 2].map((index) => (
-            <EmptyChefCard key={index} index={index} />
-          ))}
-        </div>
-
-        <div className="w-full rounded-[20px] border border-[var(--tb-color-border-subtle)] bg-[var(--tb-color-surface-muted)] px-[16px] py-[14px]">
-          <p className="text-[15px] font-bold text-[var(--tb-color-text-primary)]">셰프 매칭 대기중</p>
-          <p className="mt-[6px] text-[13px] leading-[1.5] text-[var(--tb-color-text-muted)]">
-            레스토랑 콘텐츠와 예약 데이터가 더 쌓이면 현재 프로필에 맞는 셰프 카드가 여기에 표시됩니다.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="content-stretch flex gap-3 items-start relative shrink-0 w-[calc(100%+40px)] mx-[-20px] px-[20px] overflow-x-auto pt-2 pb-4 no-scrollbar" data-name="Content">
-      {featuredChefs.map((chef, index) => (
-        <ChefCard key={index} chef={chef} />
-      ))}
-    </div>
-  );
-}
-
-function ChefList({ featuredChefs }: { featuredChefs: HomeChefCardData[] }) {
-  return (
-    <div className="content-stretch flex flex-col gap-[12px] items-start relative shrink-0 w-full" data-name="Chef List">
-      <Heading1 />
-      <Content5 featuredChefs={featuredChefs} />
-    </div>
-  );
-}
-
-function Section({ featuredChefs }: { featuredChefs: HomeChefCardData[] }) {
-  return (
-    <div className="relative shrink-0 w-full" data-name="Section">
-      <div className="size-full">
-        <div className="box-border content-stretch flex flex-col items-start relative w-full">
-          <ChefList featuredChefs={featuredChefs} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Heading3() {
   return (
     <div className="flex justify-between items-start w-full" data-name="Heading">
@@ -1576,40 +982,6 @@ function Heading3() {
         <span className="text-[12px] text-[var(--tb-color-text-hint)]">현재 기준</span>
         <ChevronDown className="w-3 h-3 text-[var(--tb-color-text-secondary)]" />
       </button>
-    </div>
-  );
-}
-
-function TasteCircle({ details }: { details: HomeTrendDetail[] }) {
-  return (
-    <div
-      className="relative shrink-0 size-[16px] rounded-full"
-      data-name="Taste Circle"
-      style={{ background: buildHomeCardCircleGradient(details) }}
-    />
-  );
-}
-
-function Head({ details }: { details: HomeTrendDetail[] }) {
-  return (
-    <div className="flex gap-[6px] items-center relative shrink-0" data-name="Head">
-      <TasteCircle details={details} />
-      <p className="font-['Pretendard_Variable:Bold',sans-serif] font-bold leading-[normal] relative shrink-0 text-[var(--tb-color-text-primary)] text-[14px] text-nowrap whitespace-pre">미각변화</p>
-    </div>
-  );
-}
-
-function Heading4({
-  details,
-  periodLabel,
-}: {
-  details: HomeTrendDetail[];
-  periodLabel: string;
-}) {
-  return (
-    <div className="flex gap-4 items-center justify-between min-w-[311px] relative shrink-0 w-full" data-name="Heading">
-      <Head details={details} />
-      <CardDetailLabel label={periodLabel} />
     </div>
   );
 }
@@ -1630,40 +1002,6 @@ function Cards3({
       sectionLabel="미각변화"
       title={cardData.title}
     />
-  );
-}
-
-function TasteCircle1({ details }: { details: HomeTrendDetail[] }) {
-  return (
-    <div
-      className="relative shrink-0 size-[16px] rounded-full"
-      data-name="Taste Circle"
-      style={{ background: buildHomeCardCircleGradient(details) }}
-    />
-  );
-}
-
-function Head1({ details }: { details: HomeTrendDetail[] }) {
-  return (
-    <div className="flex gap-[6px] items-center relative shrink-0" data-name="Head">
-      <TasteCircle1 details={details} />
-      <p className="font-['Pretendard_Variable:Bold',sans-serif] font-bold leading-[normal] relative shrink-0 text-[var(--tb-color-text-primary)] text-[14px] text-nowrap whitespace-pre">특이사항</p>
-    </div>
-  );
-}
-
-function Heading5({
-  details,
-  periodLabel,
-}: {
-  details: HomeTrendDetail[];
-  periodLabel: string;
-}) {
-  return (
-    <div className="content-center flex flex-wrap gap-4 items-center justify-between min-w-[311px] relative shrink-0 w-full" data-name="Heading">
-      <Head1 details={details} />
-      <CardDetailLabel label={periodLabel} />
-    </div>
   );
 }
 
@@ -1793,203 +1131,6 @@ function Info11({ details }: { details: HomeTrendDetail[] }) {
   );
 }
 
-function Right4({ cardData }: { cardData: HomeSpecialNoteCardData }) {
-  return (
-    <div className="basis-0 content-stretch flex flex-col gap-[12px] grow items-start min-h-px min-w-px relative shrink-0" data-name="Right">
-      <div className="flex flex-col font-['Pretendard_Variable:Bold',sans-serif] font-bold h-[14px] justify-center leading-[0] relative shrink-0 text-[var(--tb-color-text-primary)] text-[16px] w-full">
-        <p className="leading-[100.06%]">{cardData.title}</p>
-      </div>
-      <Info11 details={cardData.details} />
-    </div>
-  );
-}
-
-function Group() {
-  return (
-    <div className="absolute contents right-[113px] top-[42px]">
-      <div className="absolute flex h-[10px] items-center justify-center right-[118px] top-[47px] w-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[10px] relative w-0">
-            <div className="absolute inset-[-50%_-5px]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 20">
-                <path d="M5 15V5" id="Vector 222" stroke="var(--stroke-0, #FFCC7F)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute right-[113px] size-[10px] top-[42px]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" fill="var(--fill-0, #FF9900)" id="Ellipse 203" r="5" />
-        </svg>
-      </div>
-      <div className="absolute flex flex-col font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold justify-center leading-[0] right-[118px] text-[6px] text-center text-white top-[46.5px] translate-x-[50%] translate-y-[-50%] w-[10px]">
-        <p className="leading-[normal]">1</p>
-      </div>
-    </div>
-  );
-}
-
-function Group1() {
-  return (
-    <div className="absolute contents right-[93px] top-[22px]">
-      <div className="absolute flex h-[30px] items-center justify-center right-[98px] top-[27px] w-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[30px] relative w-0">
-            <div className="absolute inset-[-16.67%_-5px]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 40">
-                <path d="M5 35V5" id="Vector 221" stroke="var(--stroke-0, #FFEA7F)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute right-[93px] size-[10px] top-[22px]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" fill="var(--fill-0, #FFD600)" id="Ellipse 216" r="5" />
-        </svg>
-      </div>
-      <div className="absolute flex flex-col font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold justify-center leading-[0] right-[98px] size-[10px] text-[6px] text-center text-white top-[27px] translate-x-[50%] translate-y-[-50%]">
-        <p className="leading-[normal]">3</p>
-      </div>
-    </div>
-  );
-}
-
-function Group4() {
-  return (
-    <div className="absolute contents right-[33px] top-[12px]">
-      <div className="absolute flex h-[40px] items-center justify-center right-[38px] top-[17px] w-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[40px] relative w-0">
-            <div className="absolute inset-[-12.5%_-5px]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 50">
-                <path d="M5 45V5" id="Vector 218" stroke="var(--stroke-0, #D9B8D9)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute right-[33px] size-[10px] top-[12px]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" fill="var(--fill-0, #B372B4)" id="Ellipse 210" r="5" />
-        </svg>
-      </div>
-      <div className="absolute flex flex-col font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold justify-center leading-[0] right-[38px] size-[10px] text-[6px] text-center text-white top-[17px] translate-x-[50%] translate-y-[-50%]">
-        <p className="leading-[normal]">4</p>
-      </div>
-    </div>
-  );
-}
-
-function Group5() {
-  return (
-    <div className="absolute contents right-[13px] top-[2px]">
-      <div className="absolute flex h-[50px] items-center justify-center right-[18px] top-[7px] w-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[50px] relative w-0">
-            <div className="absolute inset-[-10%_-5px]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 60">
-                <path d="M5 55V5" id="Vector 217" stroke="var(--stroke-0, #CAC2BC)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute right-[13px] size-[10px] top-[2px]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" fill="var(--fill-0, #95867A)" id="Ellipse 220" r="5" />
-        </svg>
-      </div>
-      <div className="absolute flex flex-col font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold justify-center leading-[0] right-[18px] size-[10px] text-[6px] text-center text-white top-[7px] translate-x-[50%] translate-y-[-50%]">
-        <p className="leading-[normal]">5</p>
-      </div>
-    </div>
-  );
-}
-
-function Group2() {
-  return (
-    <div className="absolute contents right-[73px] top-[32px]">
-      <div className="absolute flex h-[20px] items-center justify-center right-[78px] top-[37px] w-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[20px] relative w-0">
-            <div className="absolute inset-[-25%_-5px]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 30">
-                <path d="M5 25V5" id="Vector 220" stroke="var(--stroke-0, #CAE47F)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute right-[73px] size-[10px] top-[32px]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" fill="var(--fill-0, #95C900)" id="Ellipse 217" r="5" />
-        </svg>
-      </div>
-      <div className="absolute flex flex-col font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold justify-center leading-[0] right-[78px] size-[10px] text-[6px] text-center text-white top-[37px] translate-x-[50%] translate-y-[-50%]">
-        <p className="leading-[normal]">2</p>
-      </div>
-    </div>
-  );
-}
-
-function Group3() {
-  return (
-    <div className="absolute contents right-[53px] top-[32px]">
-      <div className="absolute flex h-[20px] items-center justify-center right-[58px] top-[37px] w-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[20px] relative w-0">
-            <div className="absolute inset-[-25%_-5px]">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 30">
-                <path d="M5 25V5" id="Vector 219" stroke="var(--stroke-0, #B8CCFF)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute right-[53px] size-[10px] top-[32px]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" fill="var(--fill-0, #7299FF)" id="Ellipse 218" r="5" />
-        </svg>
-      </div>
-      <div className="absolute flex flex-col font-['Pretendard_Variable:SemiBold',sans-serif] font-semibold justify-center leading-[0] right-[58px] size-[10px] text-[6px] text-center text-white top-[37px] translate-x-[50%] translate-y-[-50%]">
-        <p className="leading-[normal]">2</p>
-      </div>
-    </div>
-  );
-}
-
-function Group6() {
-  return (
-    <div className="absolute contents right-[13px] top-[2px]">
-      <Group />
-      <Group1 />
-      <Group4 />
-      <Group5 />
-      <Group2 />
-      <Group3 />
-    </div>
-  );
-}
-
-function MeasureGraph1() {
-  return (
-    <div className="basis-0 grow h-[62px] min-h-px min-w-px relative shrink-0" data-name="Measure Graph">
-      <Group6 />
-    </div>
-  );
-}
-
-function Content10({ cardData }: { cardData: HomeSpecialNoteCardData }) {
-  return (
-    <div className="content-start flex flex-wrap gap-[12px] items-start justify-between min-w-[311px] relative shrink-0 w-full" data-name="Content">
-      <Right4 cardData={cardData} />
-      <MeasureGraph1 />
-    </div>
-  );
-}
-
 function Cards4({
   cardData,
   onOpenDetail,
@@ -2007,69 +1148,6 @@ function Cards4({
       sectionLabel="특이사항"
       title={cardData.title}
     />
-  );
-}
-
-function Head2() {
-  return (
-    <div className="basis-0 content-stretch flex gap-[6px] grow items-center min-h-px min-w-px relative shrink-0" data-name="Head">
-      <p className="basis-0 font-['Pretendard_Variable:Bold',sans-serif] font-bold grow leading-[normal] min-h-px min-w-px relative shrink-0 text-[var(--tb-color-text-primary)] text-[14px]">모든 정보 보기</p>
-    </div>
-  );
-}
-
-function Content11() {
-  return (
-    <div className="basis-0 content-stretch flex gap-[6px] grow items-center justify-end min-h-px min-w-px relative shrink-0" data-name="Content">
-      <div className="flex items-center justify-center relative shrink-0">
-        <div className="flex-none rotate-[180deg]">
-          <div className="h-[8px] relative w-[4px]">
-            <div className="absolute inset-[-6.25%_-12.5%]" style={{ "--stroke-0": "rgba(111, 111, 111, 1)" } as React.CSSProperties}>
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 5 9">
-                <path d="M4.5 0.5L0.5 4.5L4.5 8.5" id="Vector 143" stroke="var(--stroke-0, #6F6F6F)" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MoreInfo6() {
-  return (
-    <div className="basis-0 content-stretch flex gap-[6px] grow items-center min-h-px min-w-px relative shrink-0" data-name="More info">
-      <Content11 />
-    </div>
-  );
-}
-
-function Right5() {
-  return (
-    <div className="basis-0 content-stretch flex gap-[6px] grow items-center justify-end min-h-px min-w-px relative shrink-0" data-name="Right">
-      <MoreInfo6 />
-    </div>
-  );
-}
-
-function Heading6() {
-  return (
-    <div className="content-center flex flex-wrap gap-4 items-center justify-between min-w-[311px] relative shrink-0 w-full" data-name="Heading">
-      <Head2 />
-      <Right5 />
-    </div>
-  );
-}
-
-function Cards5() {
-  return (
-    <div className="bg-[var(--tb-color-bg-page)] relative rounded-[20px] shrink-0 w-full" data-name="Cards">
-      <div className="overflow-clip rounded-[inherit] size-full">
-        <div className="box-border content-stretch flex flex-col gap-[12px] items-start p-[12px] relative w-full">
-          <Heading6 />
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -2165,35 +1243,6 @@ function Section1({
           />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function ContentAdjustmentViewAll() {
-  return (
-    <div className="content-stretch flex gap-[6px] items-center relative shrink-0" data-name="Content">
-      <p className="font-['Pretendard_Variable:Medium',sans-serif] font-medium leading-[1.273] relative shrink-0 text-[12px] text-[grey] text-nowrap text-right tracking-[0.3421px] whitespace-pre">전체 보기</p>
-      <div className="flex items-center justify-center relative shrink-0">
-        <div className="flex-none rotate-[270deg]">
-          <ChevronDown className="w-3 h-3 text-gray-500" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MoreInfoAdjustment() {
-  return (
-    <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="More info">
-      <ContentAdjustmentViewAll />
-    </div>
-  );
-}
-
-function HeadingAdjustment() {
-  return (
-    <div className="basis-0 content-stretch flex gap-[10px] grow items-center justify-center min-h-px min-w-px relative shrink-0" data-name="Heading">
-      <p className="basis-0 font-['Pretendard_Variable:Bold',sans-serif] font-bold grow leading-[1.4] min-h-px min-w-px relative shrink-0 text-[18px] text-black tracking-[-0.24px]">조정 히스토리</p>
     </div>
   );
 }
@@ -2908,39 +1957,6 @@ function SectionAdjustmentHistory({
   );
 }
 
-function Content13({
-  specialNoteCard,
-  tasteProfileCard,
-  tasteProfileOverviewValues,
-  tasteProfileSeries,
-  featuredChefs,
-  reservationHint,
-  adjustmentHistoryData,
-}: {
-  specialNoteCard: HomeSpecialNoteCardData;
-  tasteProfileCard: HomeTasteProfileCardData;
-  tasteProfileOverviewValues: HomeMeasurementOverviewValue[];
-  tasteProfileSeries: HomeMeasurementSeriesPoint[];
-  featuredChefs: HomeChefCardData[];
-  reservationHint: string;
-  adjustmentHistoryData?: HomeAdjustmentHistoryItem[];
-}) {
-  return (
-    <div className="basis-0 content-stretch flex flex-col gap-8 p-5 grow items-start min-h-px min-w-px relative shrink-0 w-full" data-name="Content">
-      <Section featuredChefs={featuredChefs} />
-      <Section1
-        reservationHint={reservationHint}
-        specialNoteCard={specialNoteCard}
-        tasteProfileCard={tasteProfileCard}
-        tasteProfileOverviewValues={tasteProfileOverviewValues}
-        tasteProfileSeries={tasteProfileSeries}
-      />
-      <SectionAdjustmentHistory initialHistoryData={adjustmentHistoryData} />
-
-    </div>
-  );
-}
-
 function SpecialNoteDetailScreen({
   cardData,
   onBack,
@@ -3384,202 +2400,12 @@ function AdjustmentDetailScreen({ data, onBack }: { data: any, onBack: () => voi
   );
 }
 
-function Content14({
-  specialNoteCard,
-  tasteProfileCard,
-  tasteProfileOverviewValues,
-  tasteProfileSeries,
-  featuredChefs,
-  reservationHint,
-  adjustmentHistoryData,
-}: {
-  specialNoteCard: HomeSpecialNoteCardData;
-  tasteProfileCard: HomeTasteProfileCardData;
-  tasteProfileOverviewValues: HomeMeasurementOverviewValue[];
-  tasteProfileSeries: HomeMeasurementSeriesPoint[];
-  featuredChefs: HomeChefCardData[];
-  reservationHint: string;
-  adjustmentHistoryData?: HomeAdjustmentHistoryItem[];
-}) {
-  return (
-    <div className="basis-0 bg-[var(--tb-color-bg-page)] content-stretch flex flex-col grow items-center min-h-px min-w-px overflow-y-auto no-scrollbar relative w-full h-full" data-name="Content">
-      <Content13
-        specialNoteCard={specialNoteCard}
-        tasteProfileCard={tasteProfileCard}
-        tasteProfileOverviewValues={tasteProfileOverviewValues}
-        tasteProfileSeries={tasteProfileSeries}
-        featuredChefs={featuredChefs}
-        reservationHint={reservationHint}
-        adjustmentHistoryData={adjustmentHistoryData}
-      />
-    </div>
-  );
-}
-
-function Viewport({
-  specialNoteCard,
-  tasteProfileCard,
-  tasteProfileOverviewValues,
-  tasteProfileSeries,
-  featuredChefs,
-  reservationHint,
-  adjustmentHistoryData,
-  onStartMeasurement,
-  onOpenNotifications,
-  onOpenMenu,
-  hasUnreadNotifications,
-}: {
-  specialNoteCard: HomeSpecialNoteCardData;
-  tasteProfileCard: HomeTasteProfileCardData;
-  tasteProfileOverviewValues: HomeMeasurementOverviewValue[];
-  tasteProfileSeries: HomeMeasurementSeriesPoint[];
-  featuredChefs: HomeChefCardData[];
-  reservationHint: string;
-  adjustmentHistoryData?: HomeAdjustmentHistoryItem[];
-  onStartMeasurement?: () => void;
-  onOpenNotifications?: () => void;
-  onOpenMenu?: () => void;
-  hasUnreadNotifications?: boolean;
-}) {
-  return (
-    <div className="basis-0 content-stretch flex flex-col grow items-start min-h-px min-w-px relative w-full h-full overflow-hidden" data-name="Viewport">
-      <div className="shrink-0 w-full">
-        <TopAppBar onStartMeasurement={onStartMeasurement} onOpenNotifications={onOpenNotifications} onOpenMenu={onOpenMenu} hasUnreadNotifications={hasUnreadNotifications} />
-      </div>
-      <Content14
-        specialNoteCard={specialNoteCard}
-        tasteProfileCard={tasteProfileCard}
-        tasteProfileOverviewValues={tasteProfileOverviewValues}
-        tasteProfileSeries={tasteProfileSeries}
-        featuredChefs={featuredChefs}
-        reservationHint={reservationHint}
-        adjustmentHistoryData={adjustmentHistoryData}
-      />
-    </div>
-  );
-}
-
 export {
   Cards3 as LegacyHomeTasteProfileCard,
   Cards4 as LegacyHomeSpecialNoteCard,
-  SpecialNoteDetailScreen as LegacyHomeSpecialNoteDetailScreen,
   ChefCard as LegacyHomeChefCard,
   EmptyChefCard as LegacyHomeEmptyChefCard,
   HistoryCard as LegacyHomeHistoryCard,
   Section1 as LegacyHomeTasteSummarySection,
   SectionAdjustmentHistory as LegacyHomeAdjustmentHistorySection,
-  TasteProfileDetailScreen as LegacyHomeTasteProfileDetailScreen,
 };
-
-export default function Home({
-  hasMeasurementData,
-  measurementSnapshot,
-  onGoToAnalysis,
-  onStartMeasurement,
-  onOpenNotifications,
-  onOpenMenu,
-  hasUnreadNotifications,
-}: {
-  hasMeasurementData: boolean;
-  measurementSnapshot: TasteMeasurementSnapshot | null;
-  onGoToAnalysis?: () => void;
-  onStartMeasurement?: () => void;
-  onOpenNotifications?: () => void;
-  onOpenMenu?: () => void;
-  hasUnreadNotifications?: boolean;
-}) {
-  const [featuredChefs, setFeaturedChefs] = useState<HomeChefCardData[]>([]);
-  const [reservationHint, setReservationHint] = useState<string>(HOME_SPECIAL_NOTE_CARD.reservationHint);
-  const [adjustmentHistoryData, setAdjustmentHistoryData] = useState<HomeAdjustmentHistoryItem[]>();
-  const [tasteProfileCard, setTasteProfileCard] = useState<HomeTasteProfileCardData>(() =>
-    cloneHomeTasteProfileCardData(HOME_TASTE_PROFILE_CARD),
-  );
-  const [specialNoteCard, setSpecialNoteCard] = useState<HomeSpecialNoteCardData>(() =>
-    cloneHomeSpecialNoteCardData(HOME_SPECIAL_NOTE_CARD),
-  );
-  const [tasteProfileSeries, setTasteProfileSeries] = useState<HomeMeasurementSeriesPoint[]>(
-    HOME_TASTE_PROFILE_WEEKLY_SERIES.map((item) => ({ ...item })),
-  );
-  const [tasteProfileOverviewValues, setTasteProfileOverviewValues] = useState<
-    HomeMeasurementOverviewValue[]
-  >(HOME_TASTE_PROFILE_OVERVIEW_VALUES.map((item) => ({ ...item })));
-
-  useEffect(() => {
-    let isCancelled = false;
-
-    void (async () => {
-      const [hydratedData, recentMeasurements, contentCatalog] = await Promise.all([
-        hydrateReservationPageData(),
-        hydrateRecentMeasurementSnapshots(),
-        hydrateRestaurantContentCatalog(),
-      ]);
-
-      if (isCancelled) {
-        return;
-      }
-
-      const measurementTimeline = mergeMeasurementSnapshots(
-        recentMeasurements,
-        measurementSnapshot,
-      );
-      const nextReservationHint = buildHomeReservationHint(hydratedData.reservations);
-      const nextTasteProfile = buildHomeTasteProfileFromMeasurements(measurementTimeline);
-      const reservationChefCards = buildHomeChefCardsFromReservations(hydratedData.reservations);
-      const contentChefCards = buildHomeChefCardsFromContent(contentCatalog.dishes);
-      const reservationHistory = buildHomeAdjustmentHistory(
-        hydratedData.reservations,
-        hydratedData.feedbackByReservationId,
-      );
-      const contentHistory = buildHomeAdjustmentHistoryFromContent(contentCatalog.dishes);
-      const nextFeaturedChefs = hasMeasurementData
-        ? mergeHomeChefCards(reservationChefCards, contentChefCards)
-        : [];
-      const nextAdjustmentHistoryData = hasMeasurementData
-        ? mergeHomeAdjustmentHistory(reservationHistory, contentHistory)
-        : [];
-
-      setFeaturedChefs(nextFeaturedChefs);
-      setReservationHint(nextReservationHint);
-      setAdjustmentHistoryData(nextAdjustmentHistoryData);
-      setTasteProfileCard(nextTasteProfile.cardData);
-      setTasteProfileSeries(nextTasteProfile.series);
-      setTasteProfileOverviewValues(nextTasteProfile.overviewValues);
-      setSpecialNoteCard(
-        buildHomeSpecialNoteFromReservations(
-          hydratedData.reservations,
-          hydratedData.feedbackByReservationId,
-          nextReservationHint,
-        ),
-      );
-    })();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [hasMeasurementData, measurementSnapshot]);
-
-  // Store the callback globally so deeply nested components can use it
-  if (onGoToAnalysis) {
-    (window as any).__goToAnalysis = onGoToAnalysis;
-  }
-
-  return (
-    <div className="w-full h-full bg-[var(--tb-color-bg-page)]">
-      <div className="bg-[var(--tb-color-bg-page)] content-stretch flex flex-col items-start relative w-full h-full overflow-hidden" data-name="Home">
-        <Viewport
-          specialNoteCard={specialNoteCard}
-          tasteProfileCard={tasteProfileCard}
-          tasteProfileOverviewValues={tasteProfileOverviewValues}
-          tasteProfileSeries={tasteProfileSeries}
-          featuredChefs={featuredChefs}
-          reservationHint={reservationHint}
-          adjustmentHistoryData={adjustmentHistoryData}
-          onStartMeasurement={onStartMeasurement}
-          onOpenNotifications={onOpenNotifications}
-          onOpenMenu={onOpenMenu}
-          hasUnreadNotifications={hasUnreadNotifications}
-        />
-      </div>
-    </div>
-  );
-}

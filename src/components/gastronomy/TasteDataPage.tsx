@@ -12,7 +12,6 @@ import "./taste-detail.css";
 import {
   buildCards,
   categories,
-  discoveryLabels,
   eventRows,
   facetLabels,
   periodLabels,
@@ -24,12 +23,10 @@ import {
   type Facet,
   type Period,
   type RecordRow,
-  type Row,
 } from "../../lib/gastronomy/engine";
 import CategoryMotion from "./CategoryMotion";
 import Discoveries from "./Discoveries";
 import PeriodCard from "./PeriodCard";
-import CardScrollList from "../system/CardScrollList";
 export function RecordEvidence({
   records,
   onEditRecord,

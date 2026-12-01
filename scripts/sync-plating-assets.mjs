@@ -279,7 +279,6 @@ for (const file of [
   "Pretendard-Medium.otf",
   "Pretendard-SemiBold.otf",
   "Pretendard-Bold.otf",
-  "Kalice-Trial-Regular.otf",
   "LICENSE.txt",
 ])
   await fs.copyFile(

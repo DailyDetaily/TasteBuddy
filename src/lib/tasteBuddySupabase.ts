@@ -279,6 +279,7 @@ export interface RestaurantContentDish {
 }
 
 export interface RestaurantContentCatalog {
+  unavailable?: string[];
   chefs: RestaurantContentChef[];
   dishes: RestaurantContentDish[];
 }
@@ -442,14 +443,6 @@ interface GooglePlaceEnrichResponse {
   } | null;
 }
 
-interface ReservationSeedCandidate {
-  chef: string;
-  dishes: RestaurantContentDish[];
-  restaurant: string;
-  restaurantSlug: string;
-  seasonLabel: string | null;
-}
-
 const RESTAURANT_NAME_TRANSLATIONS: Record<string, string> = {
   '7TH DOOR': '7th Door',
   '7TH DOOR SEOUL': '7th Door',
@@ -579,12 +572,6 @@ function containsHangul(value: string | null | undefined) {
   return /[가-힣]/.test(value ?? '');
 }
 
-function createZeroTasteVector() {
-  return TASTE_IDS.reduce<Record<TasteId, number>>((accumulator, tasteId) => {
-    accumulator[tasteId] = 0;
-    return accumulator;
-  }, {} as Record<TasteId, number>);
-}
 
 function formatCoursePositionLabel(value: string | null | undefined) {
   return COURSE_POSITION_LABELS[value ?? 'other'] ?? '특선';
@@ -609,49 +596,6 @@ function getCoursePositionOrder(value: string | null | undefined) {
     default:
       return 6;
   }
-}
-
-function buildCourseNameFromSeasonLabel(seasonLabel: string | null | undefined) {
-  const text = seasonLabel?.trim() ?? '';
-  const normalized = text.toLowerCase();
-
-  if (normalized.includes('dinner')) {
-    return '시그니처 디너 코스';
-  }
-
-  if (normalized.includes('lunch')) {
-    return '시그니처 런치 코스';
-  }
-
-  return '시즌 테이스팅 코스';
-}
-
-function buildReservationSeedSchedule(index: number, seasonLabel: string | null | undefined) {
-  const baseDate = new Date();
-  const normalized = seasonLabel?.toLowerCase() ?? '';
-  const isLunch = normalized.includes('lunch');
-  const statusCycle: ReservationStatus[] = ['ready', 'upcoming', 'completed', 'ready'];
-  const status = statusCycle[index % statusCycle.length];
-  const date = new Date(baseDate);
-
-  if (status === 'completed') {
-    date.setDate(date.getDate() - (10 + index));
-  } else if (status === 'ready') {
-    date.setDate(date.getDate() + (3 + index));
-  } else if (status === 'preparing') {
-    date.setDate(date.getDate() + (6 + index));
-  } else {
-    date.setDate(date.getDate() + (13 + index));
-  }
-
-  const hours = isLunch ? 12 : 19;
-  const minutes = isLunch ? 30 : index % 2 === 0 ? 0 : 30;
-  date.setHours(hours, minutes, 0, 0);
-
-  return {
-    status,
-    dateIso: date.toISOString(),
-  };
 }
 
 function getSeasonRecencyScore(value: string | null | undefined) {
@@ -1021,35 +965,6 @@ function getClearedFeedbackItemTbaAnalysisFields() {
   };
 }
 
-function stripFeedbackItemTbaAnalysisFields<T extends Record<string, unknown>>(row: T) {
-  const {
-    tba_analysis_snapshot: _tbaAnalysisSnapshot,
-    tba_analysis_version: _tbaAnalysisVersion,
-    tba_confidence: _tbaConfidence,
-    tba_foodon_match_ids: _tbaFoodOnMatchIds,
-    tba_lexicon_candidate_ids: _tbaLexiconCandidateIds,
-    tba_signal_ids: _tbaSignalIds,
-    ...withoutTbaAnalysis
-  } = row;
-
-  return withoutTbaAnalysis;
-}
-
-function stripFeedbackItemDetailFields<T extends Record<string, unknown>>(row: T) {
-  const {
-    custom_detail_tags: _customDetailTags,
-    custom_dish_kind_labels: _customDishKindLabels,
-    reflection_note: _reflectionNote,
-    reflection_photo_name: _reflectionPhotoName,
-    reflection_photo_preview_url: _reflectionPhotoPreviewUrl,
-    selected_detail_tag_ids: _selectedDetailTagIds,
-    selected_dish_kind_ids: _selectedDishKindIds,
-    selected_experience_ids: _selectedExperienceIds,
-    ...withoutDetails
-  } = row;
-
-  return stripFeedbackItemTbaAnalysisFields(withoutDetails);
-}
 
 function getFeedbackEvidenceSelectedExperienceIds(
   response: DiningFeedbackDraft['dishResponses'][string],
@@ -2075,174 +1990,69 @@ function mapReservationRowToRecord(row: ReservationQueryRow): ReservationRecord 
   };
 }
 
+async function readPages<T extends { id: string }>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown; count: number | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  let total: number | null = null;
+  const seen = new Set<string>();
+  do {
+    const { data, error, count } = await page(rows.length, rows.length + 199);
+    if (error) throw error;
+    if (!Array.isArray(data) || count == null || (total !== null && total !== count)) {
+      throw new Error('조회 중 기록이 바뀌었어요. 다시 시도해 주세요.');
+    }
+    total = count;
+    for (const row of data as T[]) {
+      if (!row.id || seen.has(row.id)) throw new Error('기록 목록을 다시 불러와 주세요.');
+      seen.add(row.id);
+      rows.push(row);
+    }
+    if ((!data.length && rows.length < total) || rows.length > total) throw new Error('전체 기록을 확인하지 못했어요.');
+  } while (rows.length < total);
+  return rows;
+}
+
+async function readBatches<T>(ids: string[], read: (batch: string[]) => Promise<T[]>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let start = 0; start < ids.length; start += 50) {
+    const batch = await read(ids.slice(start, start + 50));
+    for (const row of batch) rows.push(row);
+  }
+  return rows;
+}
+
 async function fetchReservationRows(userId: string) {
-  if (!supabase) {
-    return [] as ReservationQueryRow[];
-  }
-
-  const { data, error } = await supabase
+  const rows = await readPages<ReservationQueryRow>((from, to) => supabase!
     .from('reservations')
-    .select(`
-      id,
-      external_ref,
-      reservation_at,
-      party_size,
-      course_name,
-      status,
-      restaurants(name),
-      chefs(display_name, avatar_path)
-    `)
-    .eq('user_id', userId)
-    .order('reservation_at', { ascending: true });
-
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []) as ReservationQueryRow[];
+    .select('id, external_ref, reservation_at, party_size, course_name, status, restaurants(name), chefs(display_name, avatar_path)', { count: 'exact' })
+    .eq('user_id', userId).order('reservation_at').order('id').range(from, to));
+  return rows;
 }
 
-async function fetchReservationDishRows(reservationIds: string[]) {
-  if (!supabase || reservationIds.length === 0) {
-    return [] as ReservationDishQueryRow[];
-  }
-
-  const { data, error } = await supabase
+async function fetchReservationDishRows(ids: string[]) {
+  return readBatches(ids, batch => readPages<ReservationDishQueryRow>((from, to) => supabase!
     .from('reservation_dishes')
-    .select(
-      'id, reservation_id, sort_order, course_position, title, subtitle, chef_intent, ingredients, techniques, flavor_notes',
-    )
-    .in('reservation_id', reservationIds)
-    .order('sort_order', { ascending: true });
-
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []) as ReservationDishQueryRow[];
-}
-
-function buildReservationSeedCandidates(contentCatalog: RestaurantContentCatalog) {
-  const groupedCandidates = new Map<string, ReservationSeedCandidate>();
-
-  for (const dish of contentCatalog.dishes) {
-    const existing = groupedCandidates.get(dish.restaurantSlug);
-
-    if (existing) {
-      existing.dishes.push(dish);
-      if (!existing.seasonLabel && dish.seasonLabel) {
-        existing.seasonLabel = dish.seasonLabel;
-      }
-      continue;
-    }
-
-    groupedCandidates.set(dish.restaurantSlug, {
-      chef: dish.chef,
-      dishes: [dish],
-      restaurant: dish.restaurant,
-      restaurantSlug: dish.restaurantSlug,
-      seasonLabel: dish.seasonLabel,
-    });
-  }
-
-  return [...groupedCandidates.values()]
-    .map((candidate) => ({
-      ...candidate,
-      dishes: candidate.dishes
-        .slice()
-        .sort(
-          (left, right) =>
-            getCoursePositionOrder(left.coursePosition) -
-            getCoursePositionOrder(right.coursePosition),
-        )
-        .slice(0, 6),
-    }))
-    .sort((left, right) => {
-      const rightScore = getSeasonRecencyScore(right.seasonLabel);
-      const leftScore = getSeasonRecencyScore(left.seasonLabel);
-
-      if (rightScore !== leftScore) {
-        return rightScore - leftScore;
-      }
-
-      return right.dishes.length - left.dishes.length;
-    });
-}
-
-function buildSeedExternalRef(userId: string, candidate: ReservationSeedCandidate, status: ReservationStatus) {
-  return `content-seed:${userId}:${candidate.restaurantSlug}:${status}`;
-}
-
-async function syncReservationCatalogToSupabase(userId: string) {
-  const contentCatalog = await hydrateRestaurantContentCatalog();
-  const candidates = buildReservationSeedCandidates(contentCatalog).slice(0, 4);
-
-  if (candidates.length === 0) {
-    for (const reservation of RESERVATION_CATALOG) {
-      await getOrCreateReservationId(userId, reservation);
-    }
-    return;
-  }
-
-  for (const [index, candidate] of candidates.entries()) {
-    const schedule = buildReservationSeedSchedule(index, candidate.seasonLabel);
-    const reservationInput: ReservationPersistenceInput = {
-      id: 9000 + index,
-      restaurant: candidate.restaurant,
-      chef: candidate.chef,
-      date: formatReservationDateParts(schedule.dateIso).date,
-      time: formatReservationDateParts(schedule.dateIso).time,
-      guests: index === 2 ? 4 : 2,
-      course: buildCourseNameFromSeasonLabel(candidate.seasonLabel),
-      status: schedule.status,
-      externalRef: buildSeedExternalRef(userId, candidate, schedule.status),
-    };
-
-    const reservationId = await getOrCreateReservationId(userId, reservationInput);
-
-    if (!reservationId) {
-      continue;
-    }
-
-    const reservationDishes = candidate.dishes.map<DiningDishMetadata>((dish) => ({
-      id: dish.id,
-      title: dish.title,
-      subtitle: dish.subtitle,
-      courseLabel: dish.courseLabel,
-      chefIntent: buildGenericChefIntent(dish.title, dish.coursePosition, dish.ingredients),
-      ingredients: dish.ingredients,
-      techniques: [],
-      flavorNotes: [],
-      feedbackChoices: buildGenericFeedbackChoices({
-        coursePosition: dish.coursePosition,
-        ingredients: dish.ingredients,
-        subtitle: dish.subtitle,
-        title: dish.title,
-      }),
-    }));
-
-    await upsertReservationDishes(reservationId, reservationDishes);
-  }
+    .select('id, reservation_id, sort_order, course_position, title, subtitle, chef_intent, ingredients, techniques, flavor_notes', { count: 'exact' })
+    .in('reservation_id', batch).order('sort_order').order('id').range(from, to)));
 }
 
 async function hydrateFeedbackDrafts(
   reservationIdMap: Map<string, number>,
   feedbackScenariosByReservationId: Record<number, DiningFeedbackScenario>,
-  requireSource = false,
 ): Promise<Record<number, DiningFeedbackDraft>> {
   if (!supabase || reservationIdMap.size === 0) {
     return {};
   }
 
-  const fetchFeedbackSubmissions = (selectDetails: boolean, selectTbaAnalysis: boolean) =>
-    supabase!
-      .from('feedback_submissions')
-      .select(`
-        reservation_id,
-        overall_rating,
-        overall_comment,
-        return_intent,
-        feedback_items(
+  const submissions = await readBatches([...reservationIdMap.keys()], batch =>
+    readPages<Omit<FeedbackSubmissionQueryRow, 'feedback_items'> & {id: string}>((from, to) => supabase!
+      .from('feedback_submissions').select('id,reservation_id,overall_rating,overall_comment,return_intent', { count: 'exact' })
+      .in('reservation_id', batch).order('id').range(from, to)));
+  type Item = FeedbackItemQueryRow & {id: string; feedback_submission_id: string};
+  const fetchItems = (selectDetails: boolean, selectTbaAnalysis: boolean) =>
+    readBatches(submissions.map(row => row.id), batch => readPages<Item>((from, to) => supabase!
+      .from('feedback_items').select(`id, feedback_submission_id,
           rating,
           updated_at,
           selected_tag_ids,
@@ -2268,26 +2078,27 @@ async function hydrateFeedbackDrafts(
           tba_analysis_version,
           `
             : ''}
-          reservation_dishes(sort_order)
-        )
-      `)
-      .in('reservation_id', Array.from(reservationIdMap.keys()));
-
-  let { data, error } = await fetchFeedbackSubmissions(true, true);
-
-  if (error && isFeedbackItemTbaAnalysisSchemaError(error)) {
-    ({ data, error } = await fetchFeedbackSubmissions(true, false));
+          reservation_dishes(sort_order)`, { count: 'exact' })
+      .in('feedback_submission_id', batch).order('id').range(from, to)));
+  let items: Item[];
+  try {
+    try {
+      items = await fetchItems(true, true);
+    } catch (error) {
+      if (!isFeedbackItemTbaAnalysisSchemaError(error)) throw error;
+      items = await fetchItems(true, false);
+    }
+  } catch (error) {
+    if (isFeedbackItemDetailSchemaError(error)) items = await fetchItems(false, false);
+    else throw error;
   }
-
-  if (error && isFeedbackItemDetailSchemaError(error)) {
-    ({ data, error } = await fetchFeedbackSubmissions(false, false));
+  const bySubmission = new Map<string, Item[]>();
+  for (const item of items) {
+    const siblings = bySubmission.get(item.feedback_submission_id);
+    if (siblings) siblings.push(item);
+    else bySubmission.set(item.feedback_submission_id, [item]);
   }
-
-  if (error) {
-    if (requireSource) throw error;
-    console.warn('Failed to hydrate feedback drafts from Supabase.', error);
-    return {};
-  }
+  const data = submissions.map(row => ({ ...row, feedback_items: bySubmission.get(row.id) ?? [] }));
 
   const drafts: Record<number, DiningFeedbackDraft> = {};
 
@@ -2644,104 +2455,62 @@ async function upsertReservationDishes(reservationId: string, dishes: readonly D
   return idMap;
 }
 
-export async function hydrateReservationPageData({ seedIfEmpty = true, expectedOwner }: { seedIfEmpty?: boolean; expectedOwner?: string } = {}): Promise<HydratedReservationPageData> {
+export async function hydrateReservationPageData({ expectedOwner }: { seedIfEmpty?: false; expectedOwner?: string } = {}): Promise<HydratedReservationPageData> {
   const checkOwner = async () => {
     if (expectedOwner !== undefined && ((await getCurrentSupabaseSession())?.user.id ?? 'guest') !== expectedOwner)
       throw new Error('로그인 계정이 바뀌어 이전 기록 조회를 멈췄어요.');
   };
   await checkOwner();
   if (!supabase || !isSupabaseConfigured) {
+    throw new Error('예약 기록 서버에 연결할 수 없어요.');
+  }
+
+  const userId = await getHydrationUserId();
+  await checkOwner();
+  if (expectedOwner !== undefined && userId !== null && userId !== expectedOwner)
+    throw new Error('로그인 계정이 바뀌어 이전 기록 조회를 멈췄어요.');
+
+  if (!userId) {
     return {
-      reservations: RESERVATION_CATALOG,
+      reservations: [],
       feedbackByReservationId: {},
-      feedbackScenariosByReservationId: RESERVATION_CATALOG.reduce<Record<number, DiningFeedbackScenario>>(
-        (scenarios, reservation) => {
-          const scenario = getDiningFeedbackScenario(reservation.id);
-          if (scenario) {
-            scenarios[reservation.id] = scenario;
-          }
-          return scenarios;
-        },
-        {},
-      ),
+      feedbackScenariosByReservationId: {},
     };
   }
 
-  try {
-    const userId = await getHydrationUserId();
-    await checkOwner();
-    if (expectedOwner !== undefined && userId !== null && userId !== expectedOwner)
-      throw new Error('로그인 계정이 바뀌어 이전 기록 조회를 멈췄어요.');
+  const rows = await fetchReservationRows(userId);
 
-    if (!userId) {
-      return {
-        reservations: [],
-        feedbackByReservationId: {},
-        feedbackScenariosByReservationId: {},
-      };
-    }
+  const hasContentSeedReservations = rows.some(
+    (row) => isContentSeedExternalRef(row.external_ref),
+  );
+  const visibleRows = hasContentSeedReservations
+    ? rows.filter((row) => parseMockReservationExternalRef(row.external_ref) === null)
+    : rows;
 
-    let rows = await fetchReservationRows(userId);
+  const reservationIdMap = new Map<string, number>();
+  const reservations = visibleRows.map((row) => {
+    const reservation = mapReservationRowToRecord(row);
+    reservationIdMap.set(row.id, reservation.id);
+    return reservation;
+  });
+  const reservationDishRows = await fetchReservationDishRows(visibleRows.map((row) => row.id));
+  const feedbackScenariosByReservationId = buildHydratedFeedbackScenarioMap({
+    reservationDishRows,
+    reservationIdMap,
+    reservations,
+  });
+  const feedbackByReservationId = await hydrateFeedbackDrafts(
+    reservationIdMap,
+    feedbackScenariosByReservationId,
+  );
+  await checkOwner();
 
-    const shouldSeedContentReservations =
-      rows.length === 0 ||
-      rows.every((row) => parseMockReservationExternalRef(row.external_ref) !== null);
+  return {
+    reservations,
+    feedbackByReservationId,
+    feedbackScenariosByReservationId,
+  };
 
-    if (seedIfEmpty && shouldSeedContentReservations) {
-      await syncReservationCatalogToSupabase(userId);
-      rows = await fetchReservationRows(userId);
-    }
-
-    const hasContentSeedReservations = rows.some(
-      (row) => isContentSeedExternalRef(row.external_ref),
-    );
-    const visibleRows = hasContentSeedReservations
-      ? rows.filter((row) => parseMockReservationExternalRef(row.external_ref) === null)
-      : rows;
-
-    const reservationIdMap = new Map<string, number>();
-    const reservations = visibleRows.map((row) => {
-      const reservation = mapReservationRowToRecord(row);
-      reservationIdMap.set(row.id, reservation.id);
-      return reservation;
-    });
-    const reservationDishRows = await fetchReservationDishRows(visibleRows.map((row) => row.id));
-    const feedbackScenariosByReservationId = buildHydratedFeedbackScenarioMap({
-      reservationDishRows,
-      reservationIdMap,
-      reservations,
-    });
-    const feedbackByReservationId = await hydrateFeedbackDrafts(
-      reservationIdMap,
-      feedbackScenariosByReservationId,
-      expectedOwner !== undefined,
-    );
-    await checkOwner();
-
-    return {
-      reservations,
-      feedbackByReservationId,
-      feedbackScenariosByReservationId,
-    };
-  } catch (error) {
-    if (expectedOwner !== undefined) throw error;
-    console.warn('Failed to hydrate reservation page data from Supabase.', error);
-
-    return {
-      reservations: RESERVATION_CATALOG,
-      feedbackByReservationId: {},
-      feedbackScenariosByReservationId: RESERVATION_CATALOG.reduce<Record<number, DiningFeedbackScenario>>(
-        (scenarios, reservation) => {
-          const scenario = getDiningFeedbackScenario(reservation.id);
-          if (scenario) {
-            scenarios[reservation.id] = scenario;
-          }
-          return scenarios;
-        },
-        {},
-      ),
-    };
-  }
 }
 
 export type LatestMeasurementHydrationResult =
@@ -2978,7 +2747,7 @@ export async function hydrateRestaurantContentCatalog(
   }
 
   if (!supabase || !isSupabaseConfigured) {
-    return { chefs: [], dishes: [] };
+    return { chefs: [], dishes: [], unavailable: ['셰프', '요리'] };
   }
 
   const [chefResponse, dishResponse] = await Promise.all([
@@ -2996,16 +2765,10 @@ export async function hydrateRestaurantContentCatalog(
       .limit(500),
   ]);
 
-  if (chefResponse.error) {
-    console.warn('Failed to hydrate restaurant chefs from Supabase.', chefResponse.error);
-    return { chefs: [], dishes: [] };
-  }
-
-  if (dishResponse.error) {
-    console.warn('Failed to hydrate restaurant dishes from Supabase.', dishResponse.error);
-    return { chefs: [], dishes: [] };
-  }
-
+  const unavailable = [
+    ...(chefResponse.error ? ['셰프'] : []),
+    ...(dishResponse.error ? ['요리'] : []),
+  ];
   const chefRows = (chefResponse.data ?? []) as ContentChefQueryRow[];
   const dishRows = (dishResponse.data ?? []) as ContentDishQueryRow[];
   const primaryChefByRestaurantSlug = new Map<
@@ -3171,7 +2934,7 @@ export async function hydrateRestaurantContentCatalog(
       }
 
       const signatureDishTitles = signatureDishTitlesByRestaurantSlug.get(restaurantSlug) ?? [];
-      if (signatureDishTitles.length === 0) {
+      if (signatureDishTitles.length === 0 && !dishResponse.error) {
         return null;
       }
 
@@ -3218,6 +2981,7 @@ export async function hydrateRestaurantContentCatalog(
     dishes: sortedDishes,
   };
 
+  if (unavailable.length) return { ...catalog, unavailable };
   writeCachedRestaurantContentCatalog(catalog);
 
   return catalog;

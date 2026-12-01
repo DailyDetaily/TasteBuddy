@@ -11,11 +11,9 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Bookmark, ChevronRight, ArrowLeft } from "lucide-react";
 import { useNativeBookmarks } from "../../lib/gastronomy/useNativeBookmarks";
 import NativeBookmarkSheet, {
-  bookmarkThumbnail,
   NativeBookmarkThumbnail,
 } from "../restaurant/NativeBookmarkSheet";
 import {
-  ListThumbnail,
   loadBookmarkLists,
   loadRestaurantBookmarks,
 } from "../restaurant/RestaurantBookmarkSheet";
@@ -141,7 +139,7 @@ export default function NativeSavedRestaurantList({
   );
   const cachedPlaces = readSavedPlaceCache();
   const resolve = (r: NativeBookmark) =>
-    resolveNativeSavedPlace(r, catalog, reservations, readSavedPlaceCache());
+    resolveNativeSavedPlace(r, catalog, reservations, cachedPlaces);
   const descriptions = new Map(
     records.map((r) => {
       const result = resolve(r);
@@ -154,14 +152,15 @@ export default function NativeSavedRestaurantList({
     }),
   );
   const open = (r: NativeBookmark) => {
-    const result = resolve(r);
+    const result = resolveNativeSavedPlace(r, catalog, reservations, readSavedPlaceCache());
     if (result.status === "resolved") onOpenPlace(result.place);
     else setSelectedRestaurant(r.restaurantID);
   };
   const selected = saved.records.find(
     (r) => r.restaurantID === selectedRestaurant,
   );
-  if (selected)
+  if (selected) {
+    const resolution = resolve(selected);
     return (
       <main
         aria-label="저장한 식당"
@@ -194,7 +193,7 @@ export default function NativeSavedRestaurantList({
               식당 ID: {selected.restaurantID}
             </p>
           )}
-          {resolve(selected).status === "resolved" && (
+          {resolution.status === "resolved" && (
             <button
               className="mt-4 min-h-11 rounded-xl border px-4 text-sm"
               onClick={() => open(selected)}
@@ -227,15 +226,16 @@ export default function NativeSavedRestaurantList({
           >
             저장 목록 관리
           </button>
-          <p className="mt-3 text-[12px] text-[var(--tb-color-text-hint)]">
-            {resolve(selected).status === "ambiguous"
+          {resolution.status !== "resolved" && <p className="mt-3 text-[12px] text-[var(--tb-color-text-hint)]">
+            {resolution.status === "ambiguous"
               ? "서로 다른 장소 정보가 연결되어 있어요. 저장 정보는 유지했어요."
               : "연결할 장소 정보를 확인하지 못했어요. 저장 정보는 유지되어 있어요."}
-          </p>
+          </p>}
         </section>
         {sheet}
       </main>
     );
+  }
   return (
     <main
       aria-label="테이스트 리스트"

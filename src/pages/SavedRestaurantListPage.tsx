@@ -24,6 +24,7 @@ import {
 import { createRestaurantDetailFromFavoriteChef } from './RestaurantDetailPage';
 
 interface SavedRestaurantListPageProps {
+  expectedOwner?: string;
   catalog: RestaurantContentCatalog;
   onOpenRestaurant: (bookmark: RestaurantBookmarkRecord) => void;
 }
@@ -123,6 +124,7 @@ function getBookmarkCategoryIds(
 }
 
 export default function SavedRestaurantListPage({
+  expectedOwner,
   catalog,
   onOpenRestaurant,
 }: SavedRestaurantListPageProps) {
@@ -130,6 +132,8 @@ export default function SavedRestaurantListPage({
   const [bookmarks, setBookmarks] = useState<RestaurantBookmarkRecord[]>(() =>
     loadRestaurantBookmarks(),
   );
+  const [readError, setReadError] = useState(false);
+  const [readAttempt, setReadAttempt] = useState(0);
   const [feedbackRestaurantKeys, setFeedbackRestaurantKeys] = useState<Set<string>>(
     () => new Set(),
   );
@@ -171,7 +175,7 @@ export default function SavedRestaurantListPage({
     let isCancelled = false;
 
     void (async () => {
-      const hydratedData = await hydrateReservationPageData();
+      const hydratedData = await hydrateReservationPageData({ expectedOwner });
 
       if (isCancelled) {
         return;
@@ -187,12 +191,13 @@ export default function SavedRestaurantListPage({
       );
 
       setFeedbackRestaurantKeys(nextFeedbackRestaurantKeys);
-    })();
+      setReadError(false);
+    })().catch(() => { if (!isCancelled) setReadError(true); });
 
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [expectedOwner, readAttempt]);
 
   const selectedList = useMemo(
     () => lists.find((list) => list.id === selectedListId) ?? null,
@@ -345,6 +350,7 @@ export default function SavedRestaurantListPage({
 
   return (
     <div className="flex h-full w-full flex-col bg-[var(--tb-color-bg-page)]">
+      {readError && <p role="alert">이전 피드백을 불러오지 못했어요. <button type="button" className="min-h-11 underline" onClick={() => setReadAttempt(n => n + 1)}>다시 시도</button></p>}
       <div className="pointer-events-auto w-full max-w-[1440px] shrink-0 border-b border-[var(--tb-color-border-default)] bg-[var(--tb-color-bg-page)] px-5 pb-4 pt-1">
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
           {lists.length === 0 ? (

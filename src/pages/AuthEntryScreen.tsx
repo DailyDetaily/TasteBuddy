@@ -1,11 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Button } from '../components/ui/button';
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from '../components/ui/input-otp';
 import ActionOverlayCard from '../components/system/ActionOverlayCard';
+
+const authInputClassName = 'h-12 rounded-[var(--tb-radius-12)] border border-[var(--tb-color-border-default)] bg-[var(--tb-color-surface-base)] px-3 text-[14px] text-[var(--tb-color-text-primary)] outline-none transition-colors placeholder:text-[var(--tb-color-text-hint)] focus:border-[var(--tb-color-border-strong)]';
 
 interface AuthEntryScreenProps {
   formId?: string;
@@ -79,7 +76,7 @@ export function AuthEntryForm({
               </span>
               <input
                 autoComplete="email"
-                className="h-12 rounded-[var(--tb-radius-12)] border border-[var(--tb-color-border-default)] bg-[var(--tb-color-surface-base)] px-3 text-[14px] text-[var(--tb-color-text-primary)] outline-none transition-colors placeholder:text-[var(--tb-color-text-hint)] focus:border-[var(--tb-color-border-strong)]"
+                className={authInputClassName}
                 disabled={!isConfigured || isSubmitting}
                 inputMode="email"
                 onChange={(event) => setEmail(event.target.value)}
@@ -101,23 +98,20 @@ export function AuthEntryForm({
                 </p>
               </div>
             </div>
-            <InputOTP
-              containerClassName="w-full justify-start gap-1"
+            <input
+              aria-label="이메일 인증 코드"
+              autoComplete="one-time-code"
+              className={authInputClassName}
               disabled={!isConfigured || isSubmitting}
-              maxLength={6}
-              onChange={setCode}
+              inputMode="numeric"
+              pattern="[0-9]{6,10}"
+              placeholder="인증 코드"
+              required
+              title="이메일로 받은 인증 코드를 모두 입력해 주세요."
+              type="text"
               value={code}
-            >
-              <InputOTPGroup className="justify-start gap-1">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <InputOTPSlot
-                    key={index}
-                    index={index}
-                    className="h-12 w-11 rounded-[var(--tb-radius-12)] border border-[var(--tb-color-border-default)] bg-[var(--tb-color-surface-base)] text-[16px] font-semibold text-[var(--tb-color-text-primary)] first:rounded-[var(--tb-radius-12)] first:border last:rounded-[var(--tb-radius-12)]"
-                  />
-                ))}
-              </InputOTPGroup>
-            </InputOTP>
+              onChange={(event) => setCode(event.currentTarget.value.replace(/[^0-9]/g, ''))}
+            />
             <p className="text-[11px] leading-relaxed text-[var(--tb-color-text-faint)]">
               코드를 받지 못했습니다.{' '}
               <button

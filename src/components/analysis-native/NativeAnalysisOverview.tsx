@@ -4,7 +4,6 @@ import TopAppBar from "../TopAppBar";
 import CapsuleTabs from "../system/plating/CapsuleTabs";
 import "../gastronomy/taste-detail.css";
 import SectionCard from "../SectionCard";
-import PageSection from "../system/PageSection";
 import TCSBadge from "../system/TCSBadge";
 import { buildOverallTasteProfile } from "../../lib/overallTasteProfile.mjs";
 import { TASTE_TOKENS } from "../../constants/uiColorTokens";
@@ -199,10 +198,6 @@ export default function NativeAnalysisOverview({
   useEffect(() => {
     setDetail(null);
   }, [snapshot]);
-  const open = (target: typeof detail) => {
-    setSection(target === "evidence" ? "records" : "overview");
-    setDetail(target);
-  };
   const edit = (id: string) => {
     setDetail(null);
     setEditID(id);

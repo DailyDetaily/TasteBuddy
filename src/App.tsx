@@ -1,8 +1,9 @@
+import { clearGuestSearchHistory, clearAccountSearchHistory } from './lib/homeSearchHistory';
 import NativePreferenceIntake from './components/profile/NativePreferenceIntake';
 import { useProductColorMode } from './lib/colorMode';
 import { COLOR_TOKENS_BY_MODE } from './constants/colorModes';
 import {useNativePreferences} from './lib/gastronomy/useNativePreferences';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, Menu as MenuIcon, UserPlus, X } from 'lucide-react';
 
 const Home = lazy(() => import('./pages/HomePage'));
@@ -13,9 +14,9 @@ import type { NativeCaptureRequest } from './components/dining-native/NativeDini
 import AnalysisPage from './pages/AnalysisPage';
 const PlatingSite = lazy(() => import('./plating/PlatingSite'));
 const SheetPresentationPreview = lazy(() => import('./plating/SheetPresentation').then(module => ({ default: module.SheetPresentationPreview })));
-import DesignSystemPreviewPage from './pages/DesignSystemPreviewPage';
-import FigmaWorksPreviewPage from './pages/FigmaWorksPreviewPage';
-import TbaAdminPage from './pages/TbaAdminPage';
+const DesignSystemPreviewPage = lazy(() => import('./pages/DesignSystemPreviewPage'));
+const FigmaWorksPreviewPage = lazy(() => import('./pages/FigmaWorksPreviewPage'));
+const TbaAdminPage = lazy(() => import('./pages/TbaAdminPage'));
 import RestaurantDetailPage, {
   createRestaurantDetailFromChefMatch,
   createRestaurantDetailFromFavoriteChef,
@@ -31,6 +32,7 @@ import DiningPage, { type DiningPageExternalFeedbackSubmission } from './pages/D
 import ProfilePage from './pages/ProfilePage';
 import { nativeProfileSummary } from './lib/gastronomy/nativeProfile';
 import { useNativeProfileIdentity } from './lib/gastronomy/useNativeProfileIdentity';
+import { useSearchReservations } from './lib/gastronomy/useSearchReservations';
 import { prepareNativeProfileAvatar } from './lib/gastronomy/nativeProfileIdentity';
 import { publishNativeProfileIdentity } from './lib/gastronomy/nativeProfilePublish';
 import { DrawerTitle, DrawerDescription } from './components/ui/drawer';
@@ -41,7 +43,6 @@ import AuthLandingScreen from './pages/AuthLandingScreen';
 import PrimaryButton from './components/system/PrimaryButton';
 import { AuthEntryForm } from './pages/AuthEntryScreen';
 import OnboardingScreen from './pages/OnboardingScreen';
-import PreferenceIntakeScreen from './pages/PreferenceIntakeScreen';
 import TasteSurveyIntroScreen from './pages/TasteSurveyIntroScreen';
 import TasteSurveyContextScreen from './pages/TasteSurveyContextScreen';
 import TasteSurveyScreen from './pages/TasteSurveyScreen';
@@ -110,7 +111,6 @@ import {
 } from './lib/notificationsSupabase';
 import {
   hydrateLatestMeasurementSnapshotResult,
-  hydrateReservationPageData,
   hydrateRestaurantContentCatalog,
   persistTasteMeasurementSnapshot,
   submitDiningFeedbackToSupabase,
@@ -127,10 +127,6 @@ import {
   type BookmarkList,
   type RestaurantBookmarkRecord,
 } from './components/restaurant/RestaurantBookmarkSheet';
-import {
-  RESERVATION_CATALOG,
-  type ReservationRecord,
-} from './constants/reservationCatalog';
 import {
   deleteCurrentSupabaseAccount,
   continueWithSupabaseGoogle,
@@ -150,7 +146,6 @@ import {
   signOutSupabaseSession,
   subscribeToSupabaseAuthState,
   updateSupabaseProfileIdentity,
-  uploadSupabaseProfileAvatar,
   verifySupabaseEmailOtp,
   type DiningFriendProfile,
   type ProfileConnectionKind,
@@ -165,7 +160,7 @@ import {
   createUserTasteAccentStyle,
   resolveUserTasteAccent,
 } from './lib/userTasteAccent';
-import { ICON_TOKENS, MOTION_TOKENS } from './constants/designTokens';
+import { ICON_TOKENS } from './constants/designTokens';
 import {
   buildTasteSurveyMeasurementRawPayload,
   hasTasteSurveyRespondentContext,
@@ -178,9 +173,7 @@ import {
 } from './lib/restaurantBookmarksSupabase';
 import {
   clearLocalAccountCaches,
-  deleteLocalProfileAvatar,
   loadLocalProfileAvatarObjectUrl,
-  saveLocalProfileAvatar,
 } from './lib/localProfileAvatar';
 import { initializeAnalytics, trackEvent, trackPageView } from './lib/analytics';
 import {
@@ -651,12 +644,6 @@ function getSessionNickname(session: Session | null) {
   return nickname || null;
 }
 
-function getSessionProfileLabel(session: Session | null) {
-  const nickname = getSessionNickname(session);
-  const displayName = getSessionDisplayName(session);
-
-  return nickname || displayName || null;
-}
 
 function hasProfileIdentity(input: {
   displayName?: string | null;
@@ -692,7 +679,7 @@ function clearTasteBuddyLocalState() {
   }
 
   Object.keys(window.localStorage)
-    .filter((key) => key.startsWith('tastebuddy-'))
+    .filter((key) => key.startsWith('tastebuddy-') && key !== 'tastebuddy-home-recent-searches-v1')
     .forEach((key) => window.localStorage.removeItem(key));
 }
 
@@ -1042,13 +1029,11 @@ function MainApp() {
   const [isRestaurantDetailFeedbackMapView, setIsRestaurantDetailFeedbackMapView] = useState(false);
   const [globalSearchCloseTrigger, setGlobalSearchCloseTrigger] = useState(0);
   const [globalSearchTrigger, setGlobalSearchTrigger] = useState(0);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [globalSearchCatalog, setGlobalSearchCatalog] = useState<RestaurantContentCatalog>({
     chefs: [],
     dishes: [],
   });
-  const [globalSearchReservations, setGlobalSearchReservations] = useState<ReservationRecord[]>(
-    isSupabaseConfigured ? [] : RESERVATION_CATALOG,
-  );
   const [externalDiningFeedbackSubmissions, setExternalDiningFeedbackSubmissions] = useState<
     DiningPageExternalFeedbackSubmission[]
   >(() => shouldStartFromOnboarding ? [] : loadPersistedDiningFeedbackSubmissions());
@@ -1771,36 +1756,25 @@ function MainApp() {
     }
 
     let isCancelled = false;
-
-    void (async () => {
-      const [session, hydratedCatalog] = await Promise.all([
-        getCurrentSupabaseSession(),
-        hydrateRestaurantContentCatalog(),
-      ]);
-
-      if (isCancelled) {
-        return;
-      }
-
-      if (session && !isAnonymousSupabaseSession(session)) {
-        const hydratedData = await hydrateReservationPageData();
-
-        if (isCancelled) {
-          return;
-        }
-
-        setGlobalSearchReservations(hydratedData.reservations);
-      } else {
-        setGlobalSearchReservations(RESERVATION_CATALOG);
-      }
-
-      setGlobalSearchCatalog(hydratedCatalog);
-    })();
-
+    void hydrateRestaurantContentCatalog().then(catalog => {
+      if (!isCancelled) setGlobalSearchCatalog(catalog);
+    }).catch(() => {
+      if (!isCancelled) setGlobalSearchCatalog(previous => ({ ...previous, unavailable: ['셰프', '요리'] }));
+    });
     return () => {
       isCancelled = true;
     };
-  }, [hasMeasurementData]);
+  }, [hasMeasurementData, catalogAttempt]);
+
+  const searchOwner = supabaseSession && !isAnonymousSupabaseSession(supabaseSession) ? supabaseSession.user.id : null;
+  useEffect(() => {
+    if (searchOwner) clearGuestSearchHistory();
+  }, [searchOwner]);
+  const searchReservations = useSearchReservations(
+    searchOwner,
+    hasMeasurementData && isSupabaseConfigured,
+  );
+  const globalSearchReservations = searchReservations.rows;
 
   useEffect(() => {
     if (
@@ -2470,10 +2444,10 @@ function MainApp() {
       return;
     }
 
-    if (code.length !== 6) {
+    if (!/^[0-9]{6,10}$/.test(code)) {
       trackEvent('auth_code_submit_error', { intent: authEntryIntent, reason: 'invalid_length' });
       setAuthEntryStatus('error');
-      setAuthEntryMessage('이메일로 받은 6자리 코드를 입력해 주세요.');
+      setAuthEntryMessage('이메일로 받은 인증 코드를 모두 입력해 주세요.');
       return;
     }
 
@@ -2987,6 +2961,7 @@ function MainApp() {
   };
 
   const resetLocalAccountState = async () => {
+    clearGuestSearchHistory();
     setSupabaseSession(null);
     setProfileAvatarDataUrl(null);
     setProfileAvatarPath(null);
@@ -3031,6 +3006,7 @@ function MainApp() {
       try {
         const [{ deleteNativeLocalAccount }, { withJournalLock }] = await Promise.all([import('./lib/gastronomy/nativeStorage'), import('./lib/gastronomy/nativeRuntime')]);
         await withJournalLock(deletedNativeOwner, () => deleteNativeLocalAccount(deletedNativeOwner));
+        clearAccountSearchHistory(deletedNativeOwner);
         window.localStorage.removeItem(`tastebuddy-discoveries-v1:${deletedNativeOwner}`);
       } catch { setAuthProfileStatus('error'); setAuthProfileMessage('계정은 삭제되었지만 이 브라우저의 기록 정리가 끝나지 않았어요. 브라우저의 사이트 데이터를 지워주세요.'); setIsAuthProfileOpen(true); return; }
     }
@@ -3127,16 +3103,6 @@ function MainApp() {
     hasUnreadNotifications: notifications.some((notification) => !notification.read),
   };
 
-  const usesFocusViewportBackground =
-    appState === 'splash' ||
-    appState === 'onboarding' ||
-    appState === 'intake' ||
-    appState === 'calibration' ||
-    appState === 'tastick' ||
-    appState === 'measurement' ||
-    appState === 'improve-accuracy' ||
-    isReservationFeedbackMapView ||
-    isRestaurantDetailFeedbackMapView;
   const shouldShowMainShell =
     appState === 'main' &&
     (selectedRestaurantDetail !== null ||
@@ -3584,6 +3550,7 @@ function MainApp() {
                   <Suspense fallback={<div role="status" className="p-5 text-[13px]">기록을 불러오고 있어요.</div>}>
                   <NativeDiningHome key={supabaseSession?.user.id ?? 'guest'} owner={supabaseSession?.user.id ?? 'guest'} avatarProfile={userPalateBloomProfile} active={activeTab === 'reservation'} onCreate={() => setNativeCapture({})} onEdit={entryID => setNativeCapture({entryID})} onAddMenu={mealEntryID => setNativeCapture({mealEntryID})} onRootViewChange={setIsReservationRootView}>
                   <DiningPage
+                    expectedOwner={supabaseSession?.user.id ?? 'guest'}
                     key={`reservation-${supabaseSession?.user.id ?? 'guest'}-${tabResetKeys.reservation}`}
                     disableHydration={activeTab !== 'reservation'}
                     externalFeedbackSubmissions={externalDiningFeedbackSubmissions.filter((submission) =>
@@ -3639,6 +3606,7 @@ function MainApp() {
                     onNavigationChange={value=>setNativeSavedNavigation({...value,owner:supabaseSession?.user.id ?? 'guest'})}
                     onOpenPlace={place=>openRestaurantDetail(createRestaurantDetailFromSavedPlace(place))}>
                   <SavedRestaurantListPage
+                    expectedOwner={supabaseSession?.user.id ?? 'guest'}
                     catalog={globalSearchCatalog}
                     onOpenRestaurant={handleOpenSavedRestaurantDetail}
                   />
@@ -3693,7 +3661,9 @@ function MainApp() {
         {/* Global Overlays */}
         {appState === 'main' ? (
           <HomeUnifiedSearch
-            key={supabaseSession?.user.id ?? 'guest'}
+            key={`${nativeProfileOwner}:${searchOwner ?? "guest"}`}
+            historyOwner={searchOwner ?? undefined}
+            onRetryCatalog={() => setCatalogAttempt(n => n + 1)}
             nativeOwner={supabaseSession?.user.id ?? 'guest'}
             catalog={globalSearchCatalog}
             closeTrigger={globalSearchCloseTrigger}
@@ -3707,6 +3677,7 @@ function MainApp() {
             onSearchFriends={handleSearchDiningFriends}
             openTrigger={globalSearchTrigger}
             reservations={globalSearchReservations}
+            reservationLookup={searchReservations}
             showTrigger={false}
           />
         ) : null}

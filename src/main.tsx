@@ -20,24 +20,32 @@ async function resetLocalDevPwaState() {
   }
 
   let shouldReload = false;
+  const scope = new URL(import.meta.env.BASE_URL, window.location.origin).href;
 
   try {
-    if ("serviceWorker" in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-
-      if (registrations.length > 0) {
-        shouldReload = true;
-        await Promise.all(registrations.map((registration) => registration.unregister()));
+    const cacheName = `workbox-precache-v2-${scope}`;
+    let hasAppPrecache = false;
+    if ("caches" in window) {
+      const manifest = await window.caches.match(new URL("manifest.webmanifest", scope), {
+        cacheName, ignoreSearch: true,
+      });
+      if (manifest) {
+        const metadata = await manifest.json().catch(() => null);
+        hasAppPrecache = metadata?.short_name === "TasteBuddy" && metadata?.name === "Taste Buddy";
+      }
+    }
+    if (hasAppPrecache && "serviceWorker" in navigator) {
+      const scriptURL = new URL("sw.js", scope).href;
+      const registration = await navigator.serviceWorker.getRegistration(scope);
+      if (registration?.scope === scope &&
+          [registration.active, registration.waiting, registration.installing].some(worker => worker?.scriptURL === scriptURL)) {
+        shouldReload = await registration.unregister();
       }
     }
 
     if ("caches" in window) {
-      const cacheKeys = await window.caches.keys();
-
-      if (cacheKeys.length > 0) {
-        shouldReload = true;
-        await Promise.all(cacheKeys.map((cacheKey) => window.caches.delete(cacheKey)));
-      }
+      if (hasAppPrecache) await window.caches.delete(cacheName);
+      await window.caches.delete("tastebuddy-ocr-v7");
     }
   } catch (error) {
     console.warn("Failed to clear local dev PWA state.", error);

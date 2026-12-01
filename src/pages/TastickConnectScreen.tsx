@@ -13,6 +13,7 @@ import BottomSheetShell, {
     BottomSheetIconButton,
 } from '../components/system/BottomSheetShell';
 import PrimaryButton from '../components/system/PrimaryButton';
+import { DrawerDescription, DrawerTitle } from '../components/ui/drawer';
 import TastickIntroScreen from './TastickIntroScreen';
 import { MOTION_TOKENS } from '../constants/designTokens';
 
@@ -160,8 +161,8 @@ export default function TastickConnectScreen({
                             transition={{ duration: MOTION_TOKENS.durationMs.normal / 1000 }}
                             className="absolute inset-0 flex flex-col items-center px-5 pt-10"
                         >
-                            <h2 className="mb-2 text-[18px] font-bold text-[var(--tb-color-text-primary)]">테이스틱의 전원을 켭니다</h2>
-                            <p className="text-[14px] text-[var(--tb-color-text-body)]">밑면의 버튼을 2초간 길게 누르세요.</p>
+                            <DrawerTitle className="mb-2 text-[18px] font-bold text-[var(--tb-color-text-primary)]">테이스틱의 전원을 켭니다</DrawerTitle>
+                            <DrawerDescription className="text-[14px] text-[var(--tb-color-text-body)]">밑면의 버튼을 2초간 길게 누르세요.</DrawerDescription>
                             <div className="flex-1 w-full bg-white rounded-[24px] mt-10 mb-6 flex items-center justify-center relative overflow-hidden">
                                 <img src={powerOnImage} alt="Power On Instructions" className="w-[85%] h-[85%] object-contain" />
                             </div>
@@ -177,8 +178,8 @@ export default function TastickConnectScreen({
                             transition={{ duration: MOTION_TOKENS.durationMs.normal / 1000 }}
                             className="absolute inset-0 flex flex-col items-center px-5 pt-10"
                         >
-                            <h2 className="mb-2 text-[18px] font-bold text-[var(--tb-color-text-primary)]">기기를 연결중입니다</h2>
-                            <p className="text-[14px] text-[var(--tb-color-text-body)]">연결이 완료되면 녹색 점등이 반짝입니다.</p>
+                            <DrawerTitle className="mb-2 text-[18px] font-bold text-[var(--tb-color-text-primary)]">기기를 연결중입니다</DrawerTitle>
+                            <DrawerDescription className="text-[14px] text-[var(--tb-color-text-body)]">연결이 완료되면 녹색 점등이 반짝입니다.</DrawerDescription>
 
                             <div className="flex-1 w-full bg-white rounded-[24px] mt-10 mb-6 flex items-center justify-center relative overflow-hidden">
                                 <video
@@ -202,8 +203,8 @@ export default function TastickConnectScreen({
                             transition={{ duration: MOTION_TOKENS.durationMs.normal / 1000 }}
                             className="absolute inset-0 flex flex-col items-center px-5 pt-10"
                         >
-                            <h2 className="mb-2 text-[18px] font-bold text-[var(--tb-color-text-primary)]">테이스틱 연결 완료</h2>
-                            <p className="text-[14px] text-[var(--tb-color-text-body)]">테이스틱을 통해 미각 분석을 시작해보세요.</p>
+                            <DrawerTitle className="mb-2 text-[18px] font-bold text-[var(--tb-color-text-primary)]">테이스틱 연결 완료</DrawerTitle>
+                            <DrawerDescription className="text-[14px] text-[var(--tb-color-text-body)]">테이스틱을 통해 미각 분석을 시작해보세요.</DrawerDescription>
 
                             <div className="flex-1 w-full bg-white rounded-[24px] mt-10 mb-6 flex items-center justify-center relative overflow-hidden">
                                 <img src={tastickConnectImage} alt="Tastick device connected" className="w-[85%] h-[85%] object-contain" />

@@ -2,7 +2,6 @@ import {
   DINING_SELECTION_CATALOG,
   ALL_DINING_SELECTION_CATALOG,
   DINING_SELECTION_VERSION,
-  parseStructuredSelections,
 } from "../../../scripts/tba-platform-pilot/dining-selections.mjs";
 import { SENSORY_V2_VERSION, makeSensoryV2Selection, sensoryV2Entry } from '../sensoryV2.mjs';
 import { nativeOverallStar } from "./archiveMenuInsights";

@@ -75,11 +75,6 @@ export interface FavoriteChef {
   taste: string;
 }
 
-const DEFAULT_PROFILE_IDENTITY: Required<Pick<ProfileIdentityData, 'displayName' | 'followerCount' | 'followingCount'>> = {
-  displayName: 'Taste Buddy Guest',
-  followerCount: 0,
-  followingCount: 0,
-};
 
 function formatSocialCount(count: number | null | undefined) {
   return count == null ? '—' : Math.max(0, count).toLocaleString('ko-KR');

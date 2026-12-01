@@ -464,7 +464,7 @@ export default function ComponentGuidelines({
             {guide.sources.map((path) => (
               <li key={path}>
                 <a
-                  href={`vscode://file//Users/sinjunho/Desktop/Taste%20Buddy/${path}`}
+                  href={`${import.meta.env.TB_SOURCE_LINK_BASE}${encodeURI(path)}`}
                 >
                   {path}
                 </a>

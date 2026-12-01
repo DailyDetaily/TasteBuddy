@@ -1,5 +1,4 @@
 import {
-  canonical,
   decodeNativeValue,
   encodeNativeValue,
   swiftTime,

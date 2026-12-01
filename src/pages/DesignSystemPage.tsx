@@ -16,7 +16,6 @@ import {
   Calendar as CalendarIcon,
   CircleCheck as CircleCheckIcon,
   Clock as ClockIcon,
-  Filter as FilterIcon,
   Utensils as UtensilsIcon,
   List as ListIcon,
   Search as SearchIcon,
@@ -518,31 +517,12 @@ const TASTE_POINT_ARROW_BOX_DIRECTION_LABELS: Record<TastePointArrowBoxTrend, st
   decrease: "하향",
   neutral: "중립",
 };
-const GENERIC_BUTTON_VARIANT_LABELS: Record<GenericButtonVariant, string> = {
-  default: "기본",
-  secondary: "보조",
-  outline: "아웃라인",
-  destructive: "위험",
-  ghost: "고스트",
-  link: "링크",
-};
-const GENERIC_BUTTON_SIZE_LABELS: Record<GenericButtonSize, string> = {
-  default: "기본",
-  sm: "작게",
-  lg: "크게",
-  icon: "아이콘",
-};
 const APP_TAB_LABELS: Record<TabType, string> = {
   home: "홈",
   analysis: "분석",
   reservation: "예약",
   profile: "프로필",
 };
-const SEGMENTED_TAB_LABELS = {
-  overview: "개요",
-  tokens: "토큰",
-  patterns: "패턴",
-} as const;
 const ACCENT_PALETTE_LABELS = {
   main: "메인",
   dark: "진한 톤",

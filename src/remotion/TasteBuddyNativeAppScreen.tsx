@@ -1,9 +1,8 @@
 import React from 'react';
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { interpolate, useCurrentFrame } from 'remotion';
 
 export const TasteBuddyNativeAppScreen: React.FC = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
 
   // Smooth feed scrolling simulation
   const scrollOffset = interpolate(frame, [35, 125], [0, -280], {

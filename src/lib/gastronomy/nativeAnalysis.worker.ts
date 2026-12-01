@@ -3,7 +3,7 @@ import {NATIVE_MODEL_OWNER} from './nativeJournalPolicy';
 self.onmessage = ({ data }) => {
   try {
     self.postMessage({
-      snapshot: buildNativeAnalysis(data.entries, NATIVE_MODEL_OWNER),
+      snapshot: buildNativeAnalysis(JSON.parse(data), NATIVE_MODEL_OWNER),
     });
   } catch (error) {
     self.postMessage({

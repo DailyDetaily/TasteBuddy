@@ -1,4 +1,3 @@
-import SectionCard from '../SectionCard';
 import TasteMeasurementMiniCta from '../measurement/TasteMeasurementMiniCta';
 import ChefAvatar from '../system/ChefAvatar';
 import InspectableComponent, {

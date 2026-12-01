@@ -1,6 +1,6 @@
 @font-face {
   font-family: Kalice;
-  src: url("/plating/Kalice-Trial-Regular.otf") format("opentype");
+  src: local("Kalice");
   font-weight: 400;
   font-style: normal;
   font-display: swap;

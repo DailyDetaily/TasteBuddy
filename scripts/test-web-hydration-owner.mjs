@@ -8,7 +8,7 @@ import path from 'node:path';
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'tb-hydration-owner-'));
 await build({
   stdin: {
-    contents: "export { hydrateReservationPageData } from './src/lib/tasteBuddySupabase.ts';",
+    contents: "export { hydrateReservationPageData, hydrateRestaurantContentCatalog } from './src/lib/tasteBuddySupabase.ts';",
     resolveDir: process.cwd(),
   },
   outfile: path.join(temporary, 'hydration.mjs'),
@@ -42,7 +42,7 @@ after(async () => {
   delete globalThis.__hydrationOwnerFixture;
   await fs.rm(temporary, { recursive: true, force: true });
 });
-const { hydrateReservationPageData } = await import(path.join(temporary, 'hydration.mjs'));
+const { hydrateReservationPageData, hydrateRestaurantContentCatalog } = await import(path.join(temporary, 'hydration.mjs'));
 const ownerA = 'aaaaaaaa-1111-4111-8111-111111111111';
 const ownerB = 'bbbbbbbb-2222-4222-8222-222222222222';
 const visit = 'cccccccc-3333-4333-8333-333333333333';
@@ -65,10 +65,11 @@ function fixture() {
         ingredients: [], techniques: [], flavor_notes: [],
       }] },
       feedback_submissions: { error: null, data: [{
-        reservation_id: visit, overall_rating: 4, overall_comment: 'A의 합성 식사 원문', return_intent: 'yes',
-        feedback_items: [{ rating: 4, reflection_note: 'A의 합성 메뉴 원문', selected_tag_ids: [],
+        id: 'submission-1', reservation_id: visit, overall_rating: 4, overall_comment: 'A의 합성 식사 원문', return_intent: 'yes',
+      }] },
+      feedback_items: { error: null, data: [{ id: "item-1", feedback_submission_id: "submission-1", rating: 4, reflection_note: 'A의 합성 메뉴 원문', selected_tag_ids: [],
           selected_experience_ids: [], selected_detail_tag_ids: [], selected_dish_kind_ids: [],
-          reservation_dishes: { sort_order: 0 } }],
+          reservation_dishes: { sort_order: 0 },
       }] },
     },
     from(table) {
@@ -76,6 +77,8 @@ function fixture() {
       const call = { table, filters: [] };
       const query = {
         select() { return query; },
+        limit() { return query; },
+        range(from, to) { call.range = [from, to]; return query; },
         eq(key, filter) { call.filters.push(['eq', key, filter]); return query; },
         in(key, filter) { call.filters.push(['in', key, [...filter]]); return query; },
         order() { return query; },
@@ -84,7 +87,10 @@ function fixture() {
             value.calls.push(call);
             await value.beforeResponse?.(table);
             const result = value.results[table];
-            return { data: structuredClone(result.data), error: result.error };
+            const ids = call.filters.find(filter => filter[0] === 'in');
+            const rows = ids ? result.data?.filter(row => ids[2].includes(row[ids[1]])) : result.data;
+            const [from, to] = call.range ?? [0, 499];
+            return { data: structuredClone(rows?.slice(from, Math.min(to + 1, from + (value.cap ?? 200)))), count: rows?.length ?? null, error: result.error };
           }).then(resolve, reject);
         },
       };
@@ -112,7 +118,7 @@ test('matching owner reads the stored reservation and original feedback without 
   assert.equal(result.feedbackByReservationId[reservation.id].overallComment, 'A의 합성 식사 원문');
   assert.equal(Object.values(result.feedbackByReservationId[reservation.id].dishResponses)[0].reflectionNote,
     'A의 합성 메뉴 원문');
-  assert.deepEqual(value.calls.map(call => call.table), ['reservations', 'reservation_dishes', 'feedback_submissions']);
+  assert.deepEqual(value.calls.map(call => call.table), ['reservations', 'reservation_dishes', 'feedback_submissions', 'feedback_items']);
   assert.deepEqual(value.calls[0].filters, [['eq', 'user_id', ownerA]]);
   assert.deepEqual(value.calls[2].filters, [['in', 'reservation_id', [visit]]]);
 });
@@ -143,3 +149,32 @@ for (const table of ['reservations', 'feedback_submissions']) {
     await assert.rejects(loadA(), error => error === failure);
   });
 }
+
+test('a server cap below the request size still reads every reservation, dish and feedback page', async () => {
+  const value = fixture();
+  value.cap = 3;
+  for (let i = 0; i < 63; i++) {
+    const visitID = 'visit-' + i;
+    value.results.reservations.data.push({...value.results.reservations.data[0], id: visitID, external_ref:'extra-' + i});
+    value.results.reservation_dishes.data.push({...value.results.reservation_dishes.data[0], id:'dish-'+i, reservation_id:visitID});
+  }
+  const result = await loadA();
+  assert.equal(result.reservations.length, 64);
+  assert.ok(value.calls.filter(c=>c.table==='reservation_dishes').every(c=>c.filters[0][2].length<=50));
+  assert.ok(value.calls.some(c=>c.table==='reservation_dishes' && c.range[0]>=3));
+});
+
+test('catalog keeps the successful list and names the unavailable search source', async () => {
+  const value = fixture();
+  const restaurants = { name: '합성 식당', slug: 'test-catalog' };
+  value.results.chefs = { data: [{ id: 'chef', display_name: '테스트 셰프', restaurants }], error: null };
+  value.results.dish_entities = { data: null, error: new Error('fixture') };
+  const chefs = await hydrateRestaurantContentCatalog({ bypassCache: true });
+  assert.deepEqual(chefs.unavailable, ['요리']);
+  assert.equal(chefs.chefs.length, 1);
+  value.results.chefs = { data: null, error: new Error('fixture') };
+  value.results.dish_entities = { data: [{ id: 'dish', public_title: '합성 메뉴', restaurants }], error: null };
+  const dishes = await hydrateRestaurantContentCatalog({ bypassCache: true });
+  assert.deepEqual(dishes.unavailable, ['셰프']);
+  assert.equal(dishes.dishes.length, 1);
+});
